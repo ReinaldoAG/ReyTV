@@ -11,13 +11,6 @@ STATE="$STATE/reytv"
 PROFILE="$CONF/reytv/chrome-profile"
 KEYRING_PREF="$CONF/reytv/tv-password-store-basic"
 URL='http://127.0.0.1:18763/index.html?tv=1'
-if [ "${1:-}" = "--control" ]; then
-  if [[ "$REYTV_CONTROL" == 1 && "$REYTV_TV_PID" =~ ^[1-9][0-9]+$ ]]; then
-    (umask 077; touch "$STATE/control.$REYTV_TV_PID")
-    kill -USR1 "$REYTV_TV_PID"
-  fi
-  exit
-fi
 if [ "${1:-}" = "--home" ] 2>/dev/null; then
   if [[ "$REYTV_TV_PID" =~ ^[0-9]+$ ]]; then kill -USR1 "$REYTV_TV_PID"; fi
   exit
@@ -84,11 +77,6 @@ PYTHON
 splash 'Iniciando…'
 xset s off -dpms || true
 wm_config=/usr/local/share/reytv-tv/openbox.xml
-# Incorpora el atajo incluso en instalaciones con el XML de 0.5.
-runtime_config=$(mktemp "$STATE/openbox.XXXXXXXX.xml")
-if grep -q '<keyboard>' "$wm_config" && sed '/<keyboard>/a\    <keybind key="F9"><action name="Execute"><command>/usr/local/bin/reytv-tv-session --control</command></action></keybind>' "$wm_config" > "$runtime_config"; then
-  wm_config=$runtime_config
-fi
 export REYTV_CONTROL=1
 openbox --config-file "$wm_config" &
 wm=$!
@@ -116,7 +104,7 @@ wait_child_shutdown() {
   child=""
 }
 cleanup() {
-  rm -f -- "$runtime_config" "$control_request"
+  rm -f -- "$control_request"
   kill "$splash_pid" 2>/dev/null || true
   terminate_child
   wait_child_shutdown

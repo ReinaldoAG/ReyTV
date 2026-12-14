@@ -385,8 +385,28 @@ def mouse_overlay():
     active_atom=x.XInternAtom(d,b"_NET_ACTIVE_WINDOW",False)
     title_atom=x.XInternAtom(d,b"_NET_WM_NAME",False)
     legacy_atom=x.XInternAtom(d,b"WM_NAME",False)
-    # Tres iconos compactos, ocultos hasta acercar el mouse a la esquina superior derecha.
-    controls=os.environ.get("REYTV_CONTROL")=="1"
+    # Captura exclusivamente F9 en la sesión TV. F8 y el rescate siguen en Openbox.
+    pid = os.environ.get("REYTV_TV_PID", "")
+    controls = os.environ.get("REYTV_CONTROL")=="1" and pid.isdigit() and int(pid)>1
+    control_key = x.XKeysymToKeycode(d,x.XStringToKeysym(b"F9"))
+    if controls and control_key:
+        grab = fn(x,"XGrabKey",I,P,I,C.c_uint,U,I,I,I)
+        for modifiers in (0,2,16,18):  # Bloq Mayús y Bloq Num
+            grab(d,control_key,modifiers,root,False,1,1)
+    last_control = 0
+    def open_control():
+        import signal
+        nonlocal last_control
+        if time.monotonic() - last_control < 1.5:
+            return
+        last_control = time.monotonic()
+        state = Path(os.environ.get("XDG_STATE_HOME") or Path.home()/".local/state")/"reytv"
+        try:
+            (state/("control."+pid)).touch(mode=0o600)
+            os.kill(int(pid),signal.SIGUSR1)
+        except OSError:
+            print("No se pudo abrir el centro de control.",file=sys.stderr)
+
     width,height=(176 if controls else 132),44
     win=x.XCreateSimpleWindow(d,root,0,0,width,height,1,0x839DD0,0x162745)
     attrs=Attributes();attrs.override_redirect=1
@@ -656,7 +676,11 @@ def mouse_overlay():
             if key_open:x.XRaiseWindow(d,kw)
             while x.XPending(d):
                 x.XNextEvent(d,C.byref(event))
-                if event.type==12:
+                # XKeyEvent.keycode comparte desplazamiento con XButtonEvent.button.
+                if event.type==2 and controls and event.button.button==control_key:
+                    hide_keyboard()
+                    open_control()
+                elif event.type==12:
                     # XExpose.window ocupa el mismo offset que XButtonEvent.window.
                     if event.button.window==kw and key_open:paint_keyboard()
                     elif event.button.window==win and mapped:paint()
@@ -674,7 +698,7 @@ def mouse_overlay():
                     elif pressed is not None and mapped and 0<=b.x<width and 0<=b.y<height and pressed==b.x//44 and browser_window()==active:
                         if pressed==3 and controls:
                             hide_keyboard()
-                            subprocess.Popen(["/usr/local/bin/reytv-tv-session", "--control"])
+                            open_control()
                         elif pressed==2:
                             if key_open:hide_keyboard()
                             else:show_keyboard()
