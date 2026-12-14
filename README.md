@@ -1,4 +1,14 @@
-# ReyTV — versión 0.3 (ISO instalable)
+# ReyTV 1.0 · Living Room Edition
+
+**Rama de pruebas para Debian 13 y Chromebox CN60.** La distribución a dispositivos sigue en pausa. Los instaladores que descargan main no instalan esta rama.
+
+![Menú de ReyTV en Chromium a 720p](docs/inicio-720.jpg)
+
+[Guía de Living Room, auditoría, rendimiento y recuperación](docs/LIVING_ROOM.md)
+
+El modo TV conserva Chrome y el perfil existente. F8 abre Inicio y F9 abre Ajustes al instalar la sesión 1.0. Ambos reinician el navegador. F6 activa la navegación de catálogo en sitios compatibles con la extensión opcional. La pantalla de arranque empieza en X11.
+
+Las instrucciones siguientes documentan también versiones anteriores y el flujo de instalación de la ISO. Para las diferencias de la rama 1.0, consultar la guía anterior.
 
 **ReyTV** transforma una computadora x86-64, como el ASUS Chromebox CN60, en un centro de entretenimiento tipo Roku controlado inicialmente con teclado. Ofrece un menú a pantalla completa para servicios **web oficiales** de YouTube, Netflix, Prime Video, Disney+, Max, Spotify, Twitch y Plex; no contiene APKs ni suplanta aplicaciones de Android.
 
@@ -133,7 +143,7 @@ El aviso GNOME Keyring durante autologin se puede evitar de forma opcional: ejec
 
 Desde **Ajustes → Configuración del dispositivo**, ReyTV ofrece controles para Wi-Fi, Bluetooth y sonido sin abrir LXQt. El navegador interactúa con un servidor que solo escucha en 127.0.0.1, comprueba Origin, Host y token contra peticiones de cambio, y ejecuta una lista cerrada de comandos sin shell. La interfaz incluye teclado virtual para redes WPA2 personales. NetworkManager, BlueZ y PipeWire son responsables de cada dispositivo; las acciones pueden fallar cuando el hardware, la red o las políticas de autorización no lo permiten. Bluetooth con PIN y redes empresariales no están cubiertos.
 
-La primera activación de esta versión requiere correr `linux/reytv-install-tv.sh` desde LXQt: instala `reytv-server.py` y `reytv-native.py` en el directorio del usuario, actualiza la UI y conserva el perfil del navegador. Al instalar no se crea ninguna regla sudoers, no se amplían permisos de administrador y no se almacena ni registra la clave del Wi-Fi desde ReyTV (NetworkManager guarda las credenciales de conexión según su política). Las contraseñas de redes nuevas pasan como argumento al proceso nmcli; pueden ser visibles brevemente a usuarios locales con permisos de inspección de procesos, de modo que esto es una implementación inicial para un dispositivo de usuario único, no un modelo de seguridad multiusuario.
+La primera activación de esta versión requiere correr `linux/reytv-install-tv.sh` desde LXQt: instala `reytv-server.py` y `reytv-native.py` en el directorio del usuario, actualiza la UI y conserva el perfil del navegador. Al instalar no se crea ninguna regla sudoers, no se amplían permisos de administrador y no se almacena ni registra la clave del Wi-Fi desde ReyTV (NetworkManager guarda las credenciales de conexión según su política). Hasta la versión 0.5.1 las contraseñas de redes nuevas pasaban como argumento al proceso nmcli. En 1.0 se envían por entrada estándar. En las versiones antiguas pueden ser visibles brevemente a usuarios locales con permisos de inspección de procesos, de modo que esto es una implementación inicial para un dispositivo de usuario único, no un modelo de seguridad multiusuario.
 
 El botón de actualizaciones actual todavía cambia solamente HTML; los módulos nativos se actualizan con el instalador desde el escritorio técnico. Para instalar: consultar `copy`. Si la configuración falla, la interfaz de TV y los favoritos deben continuar funcionando.
 
