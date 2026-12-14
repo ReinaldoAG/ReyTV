@@ -38,6 +38,7 @@ mkdir -p "$STATE_DIR" "$CONFIG_DIR"
 PIDFILE="$STATE_DIR/http.pid"
 if [[ ! -s "$PIDFILE" ]] || ! kill -0 "$(<"$PIDFILE")" 2>/dev/null; then
   SERVER="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/reytv-server.py"
+  if [[ -s "$HOME/.local/bin/reytv-server.py" ]]; then SERVER="$HOME/.local/bin/reytv-server.py"; fi
   if [[ -f "$SERVER" ]]; then
     nohup python3 "$SERVER" --port "$PORT" --app-dir "$APP_DIR" --state-dir "$STATE_DIR" \
       >>"$STATE_DIR/http.log" 2>&1 </dev/null &

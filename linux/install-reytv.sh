@@ -16,6 +16,9 @@ AUTOSTART_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
 SYSTEMD_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 mkdir -p "$TARGET" "$BIN_DIR" "$AUTOSTART_DIR" "$SYSTEMD_DIR"
 install -m 0644 "$ROOT/index.html" "$TARGET/index.html"
+install -m 0644 "$ROOT"/linux/reytv-{server,native}.py "$BIN_DIR/"
+install -d -m 0700 "$TARGET/experience"
+install -m 0644 "$ROOT"/experience/{*.js,manifest.json} "$TARGET/experience/"
 install -m 0755 "$ROOT/linux/reytv-launch" "$BIN_DIR/reytv"
 install -m 0755 "$ROOT/linux/reytv-update" "$BIN_DIR/reytv-update"
 install -m 0755 "$ROOT/linux/reytv-rollback" "$BIN_DIR/reytv-rollback"
@@ -45,7 +48,7 @@ printf '\nReyTV instalada para %s.\n' "$(id -un)"
 printf 'Para abrirla ahora: %s\n' "$BIN_DIR/reytv"
 printf 'Se abrirá también al iniciar sesión en Linux.\n'
 printf 'Para desactivar el arranque automático, borra solo: %s\n' "$AUTOSTART_DIR/reytv.desktop"
-printf 'Actualizaciones disponibles tras configurar el acceso SSH: %s\n' "$BIN_DIR/reytv-update"
+printf 'Actualizaciones disponibles por HTTPS: %s\n' "$BIN_DIR/reytv-update"
 printf 'Para habilitar la revisión diaria: systemctl --user enable --now reytv-update.timer\n'
 printf 'Para volver a la versión anterior: %s\n' "$BIN_DIR/reytv-rollback"
 printf 'Esto NO ha modificado particiones, Android, firmware ni datos ajenos a ReyTV.\n'

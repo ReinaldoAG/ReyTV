@@ -56,6 +56,9 @@ install -m 0644 "$PROJECT_ROOT/linux/reytv-server.py" config/includes.chroot/usr
 install -m 0755 "$PROJECT_ROOT/linux/reytv-update" config/includes.chroot/usr/local/bin/reytv-update
 install -m 0755 "$PROJECT_ROOT/linux/reytv-rollback" config/includes.chroot/usr/local/bin/reytv-rollback
 install -d -m 0755 config/includes.chroot/etc/skel/.local/bin
+install -m 0644 "$PROJECT_ROOT"/linux/reytv-{server,native}.py config/includes.chroot/etc/skel/.local/bin/
+install -d -m 0755 config/includes.chroot/etc/skel/.local/share/reytv/experience
+install -m 0644 "$PROJECT_ROOT"/experience/{*.js,manifest.json} config/includes.chroot/etc/skel/.local/share/reytv/experience/
 install -m 0755 "$PROJECT_ROOT/linux/reytv-update" config/includes.chroot/etc/skel/.local/bin/reytv-update
 install -m 0755 "$PROJECT_ROOT/linux/reytv-rollback" config/includes.chroot/etc/skel/.local/bin/reytv-rollback
 install -m 0755 "$PROJECT_ROOT/iso/files/usr/local/bin/reytv-system-update" config/includes.chroot/usr/local/bin/reytv-system-update
