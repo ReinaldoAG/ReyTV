@@ -8,11 +8,18 @@ CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/reytv"
 BIN="$HOME/.local/bin"
 BRANCH=main
 REPO='https://github.com/ReinaldoAG/ReyTV.git'
+umask 077
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=fetch.fsckObjects GIT_CONFIG_VALUE_0=true
 FORCE=0
 if [[ "${1:-}" == --force ]]; then FORCE=1
 elif [[ $# -ne 0 ]]; then echo 'Uso: reytv-update [--force]' >&2; exit 2; fi
 [[ -s "$APP/index.html" ]] || { echo 'ReyTV no está instalado.' >&2; exit 1; }
 mkdir -p "$STATE" "$CACHE" "$BIN"
+exec 9>"$STATE/update.lock"
+flock -n 9 || { echo 'Hay otra actualización en curso.' >&2; exit 1; }
+if [[ -f "$STATE/pending/recover" ]]; then
+  bash "$STATE/pending/recover" --recover-locked
+fi
 CLONE="$CACHE/git-source"
 if [[ ! -d "$CLONE/.git" ]]; then
   git clone -q --no-checkout --depth 1 --single-branch -b "$BRANCH" "$REPO" "$CLONE"
@@ -35,6 +42,10 @@ TEMP="$(mktemp -d "$CACHE/.reytv-stage.XXXXXXXX")"
 trap 'rm -rf -- "$TEMP"' EXIT
 NAMES=(index.html reytv-server.py reytv-native.py reytv-update reytv-rollback)
 PATHS=(index.html linux/reytv-server.py linux/reytv-native.py linux/reytv-update linux/reytv-rollback)
+for file in manifest.json catalog.js youtube.js netflix.js prime.js; do
+  NAMES+=("$file")
+  PATHS+=("experience/$file")
+done
 for j in "${!NAMES[@]}"; do
   git -C "$CLONE" show "$SHA:${PATHS[$j]}" > "$TEMP/${NAMES[$j]}"
 done
@@ -42,24 +53,20 @@ SIZE="$(wc -c < "$TEMP/index.html")"
 [[ "$SIZE" -ge 3000 && "$SIZE" -le 300000 ]] || exit 1
 grep -Fq '<title>ReyTV' "$TEMP/index.html" && grep -Fq '</html>' "$TEMP/index.html" || exit 1
 python3 -m py_compile "$TEMP/reytv-server.py" "$TEMP/reytv-native.py"
-bash -n "$TEMP/reytv-update" "$TEMP/reytv-rollback"
-PREV="$STATE/previous-bundle"
-OLD="$(mktemp -d "$STATE/.previous.XXXXXXXX")"
-for f in "${NAMES[@]}"; do
-  if [[ "$f" == index.html ]]; then src="$APP/$f"; else src="$BIN/$f"; fi
-  [[ ! -s "$src" ]] || cp -p "$src" "$OLD/$f"
+for script in reytv-update reytv-rollback; do bash -n "$TEMP/$script"; done
+python3 -I - "$TEMP" <<'PYTEST'
+import json, pathlib, runpy, sys
+stage = pathlib.Path(sys.argv[1])
+for name, entry in (("reytv-server.py", "main"), ("reytv-native.py", "act")):
+    if not callable(runpy.run_path(str(stage/name)).get(entry)):
+        sys.exit("Servicio incompleto")
+manifest = json.loads((stage/"manifest.json").read_text())
+if manifest.get("manifest_version") != 3:
+    sys.exit("Extensión incompatible")
+PYTEST
+for j in "${!NAMES[@]}"; do
+  expected=$(git -C "$CLONE" rev-parse "$SHA:${PATHS[$j]}")
+  [[ "$expected" == "$(git hash-object "$TEMP/${NAMES[$j]}")" ]] || exit 1
 done
-[[ ! -s "$STATE/current.sha" ]] || cp -p "$STATE/current.sha" "$OLD/current.sha"
-rm -rf -- "$PREV"
-mv "$OLD" "$PREV"
-for f in "${NAMES[@]}"; do
-  if [[ "$f" == index.html ]]; then dest="$APP/$f"; mode=0644
-  elif [[ "$f" == *.py ]]; then dest="$BIN/$f"; mode=0644
-  else dest="$BIN/$f"; mode=0755; fi
-  tmp="$(mktemp "$(dirname "$dest")/.reytv-new.XXXXXXXX")"
-  install -m "$mode" "$TEMP/$f" "$tmp"
-  mv -f "$tmp" "$dest"
-done
-printf '%s\n' "$SHA" > "$STATE/current.sha"
-rm -f "$STATE/blocked.sha"
+bash "$TEMP/reytv-rollback" --install-locked "$TEMP" "$SHA"
 echo "ReyTV y servicios actualizados a ${SHA:0:12}. Debian se mantiene separado."

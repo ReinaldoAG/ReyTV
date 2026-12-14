@@ -25,7 +25,7 @@ def git(*args):
 
 @contextmanager
 def test_environment(root):
-    env = {"HOME": str(root / "home"), "XDG_DATA_HOME": str(root / "data"),
+    env = {"HOME": str(root / "home"), "GIT_CONFIG_GLOBAL":str(root/"gitconfig"), "XDG_DATA_HOME": str(root / "data"),
            "XDG_STATE_HOME": str(root / "state"), "XDG_CACHE_HOME": str(root / "cache")}
     old = {key: os.environ.get(key) for key in env}
     try:
@@ -43,7 +43,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="reytv-http-test-") as tmp:
         root = Path(tmp)
         source, app, state, bin_dir = (root / "source", root / "data/reytv",
-                                       root / "state/reytv", root / "bin")
+                                       root / "state/reytv", root / "home/.local/bin")
         for directory in (source, app, state, bin_dir, root / "home"):
             directory.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / "linux/reytv-update", bin_dir / "reytv-update")
@@ -53,15 +53,23 @@ def main():
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         (source / "index.html").write_text(html, encoding="utf-8")
         (app / "index.html").write_text(html, encoding="utf-8")
+        shutil.copytree(ROOT/"experience",source/"experience")
+        (source/"linux").mkdir()
+        for name in ("reytv-update","reytv-rollback","reytv-server.py","reytv-native.py"):
+            shutil.copy2(ROOT/"linux"/name,source/"linux"/name)
         git("init", "-q", "-b", "main", source)
-        git("-C", source, "add", "index.html")
+        git("-C", source, "add", ".")
         git("-C", source, "-c", "user.name=Test", "-c", "user.email=test@local.invalid",
             "commit", "-qm", "Initial")
 
         with test_environment(root):
+            git("config","--global",f"url.{source}.insteadOf",server_module.REPOSITORY)
             previous_repo = server_module.REPOSITORY
             server_module.REPOSITORY = str(source)
             server = server_module.ReyTVServer(("127.0.0.1", 0), app, bin_dir, state)
+            # Mantener la instancia de prueba entre las dos operaciones HTTP.
+            shutdown = server.shutdown
+            server.shutdown = lambda: None
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             url = f"http://127.0.0.1:{server.server_port}"
@@ -96,21 +104,21 @@ def main():
                 assert post("/api/update")[0] == 403
                 assert post("/api/update", "invalid")[0] == 403
 
-                modified = html.replace("ReyTV · 0.2.1", "ReyTV · 0.2.2")
+                modified = html.replace("ReyTV · 1.0.0", "ReyTV · 1.0.1")
                 assert modified != html
                 (source / "index.html").write_text(modified, encoding="utf-8")
-                git("-C", source, "add", "index.html")
+                git("-C", source, "add", ".")
                 git("-C", source, "-c", "user.name=Test", "-c", "user.email=test@local.invalid",
                     "commit", "-qm", "Update")
                 assert post("/api/check", token)[1]["available"]
                 assert post("/api/update", token)[1]["ok"]
-                assert b"ReyTV \xc2\xb7 0.2.2" in get("/index.html")[1]
+                assert b"ReyTV \xc2\xb7 1.0.1" in get("/index.html")[1]
                 assert not post("/api/check", token)[1]["available"]
                 assert post("/api/rollback", token)[1]["ok"]
-                assert b"ReyTV \xc2\xb7 0.2.1" in get("/index.html")[1]
+                assert b"ReyTV \xc2\xb7 1.0.0" in get("/index.html")[1]
                 assert post("/api/check", token)[1]["available"]
             finally:
-                server.shutdown()
+                shutdown()
                 server.server_close()
                 thread.join(timeout=5)
                 server_module.REPOSITORY = previous_repo

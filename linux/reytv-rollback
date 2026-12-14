@@ -1,40 +1,147 @@
 #!/usr/bin/env bash
-# Rollback de interfaz y servicios de usuario; no modifica Debian ni firmware.
+# Motor compartido por las actualizaciones, la reversión y el rescate en X11.
 set -euo pipefail
 [[ "$(id -u)" != 0 ]] || exit 1
-APP="${XDG_DATA_HOME:-$HOME/.local/share}/reytv"
+umask 077
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/reytv"
-BIN="$HOME/.local/bin"
-PREV="$STATE/previous-bundle"
-if [[ ! -s "$PREV/index.html" ]]; then
-  if [[ ! -s "$STATE/previous-index.html" ]]; then echo 'No hay copia anterior.' >&2; exit 1; fi
-  TMP="$(mktemp "$APP/.rollback.XXXXXXXX")"
-  cp -p "$STATE/previous-index.html" "$TMP"
-  [[ ! -s "$STATE/current.sha" ]] || cp -p "$STATE/current.sha" "$STATE/blocked.sha"
-  cp -p "$APP/index.html" "$STATE/previous-index.html"
-  mv -f "$TMP" "$APP/index.html"
-  [[ ! -s "$STATE/previous.sha" ]] || cp -p "$STATE/previous.sha" "$STATE/current.sha"
-  echo 'Interfaz anterior restaurada.'
-  exit 0
-fi
-[[ ! -s "$STATE/current.sha" ]] || cp -p "$STATE/current.sha" "$STATE/blocked.sha"
-NAMES=(index.html reytv-server.py reytv-native.py reytv-update reytv-rollback)
-TMP="$(mktemp -d "$STATE/.rollback.XXXXXXXX")"
-trap 'rm -rf -- "$TMP"' EXIT
-for f in "${NAMES[@]}"; do
-  if [[ "$f" == index.html ]]; then path="$APP/$f"; else path="$BIN/$f"; fi
-  [[ ! -s "$path" ]] || cp -p "$path" "$TMP/$f"
-done
-[[ ! -s "$STATE/current.sha" ]] || cp -p "$STATE/current.sha" "$TMP/current.sha"
-for f in "${NAMES[@]}"; do
-  [[ ! -s "$PREV/$f" ]] && continue
-  if [[ "$f" == index.html ]]; then dest="$APP/$f"; else dest="$BIN/$f"; fi
-  temp="$(mktemp "$(dirname "$dest")/.rollback.XXXXXXXX")"
-  cp -p "$PREV/$f" "$temp"
-  mv -f "$temp" "$dest"
-done
-[[ ! -s "$PREV/current.sha" ]] || cp -p "$PREV/current.sha" "$STATE/current.sha"
-rm -rf "$PREV"
-mv "$TMP" "$PREV"
-trap - EXIT
-echo 'Versión anterior de ReyTV y sus servicios restaurada.'
+mkdir -p "$STATE"
+case "${1:-}" in
+  --install-locked|--recover-locked) [[ -e /proc/$$/fd/9 ]] || exit 2 ;;
+  --recover|"") exec 9>"$STATE/update.lock"; flock -w 10 9 || exit 1 ;;
+  *) exit 2 ;;
+esac
+python3 -I - "$0" "$@" <<'PY'
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+
+engine = Path(sys.argv[1])
+operation = sys.argv[2] if len(sys.argv)>2 else "rollback"
+home = Path.home()
+state = Path(os.environ.get("XDG_STATE_HOME") or home/".local/state")/"reytv"
+app = Path(os.environ.get("XDG_DATA_HOME") or home/".local/share")/"reytv"
+bin_dir = home/".local/bin"
+previous, pending, retired = (state/n for n in ("previous-bundle","pending",".retired"))
+targets = {"index.html":app/"index.html", "current.sha":state/"current.sha", "blocked.sha":state/"blocked.sha"}
+for name in ("reytv-update","reytv-rollback","reytv-server.py","reytv-native.py"):
+    targets[name] = bin_dir/name
+for name in ("manifest.json","catalog.js","youtube.js","netflix.js","prime.js"):
+    targets[name] = app/"experience"/name
+
+def sync_dir(path):
+    fd = os.open(path, os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+def replace(src, dest, mode):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as out:
+        tmp = Path(out.name)
+        try:
+            out.write(src.read_bytes())
+            out.flush()
+            os.fchmod(out.fileno(), mode)
+            os.fsync(out.fileno())
+            os.replace(tmp, dest)
+            sync_dir(dest.parent)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+def checksum(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def verify(folder):
+    if not (folder/"index.html").is_file():
+        raise RuntimeError("Falta el respaldo de la interfaz")
+    if (folder/"checksums").exists():
+        hashes = json.loads((folder/"checksums").read_text())
+        for name in targets:
+            actual = checksum(folder/name) if (folder/name).is_file() else None
+            if actual != hashes[name]:
+                raise RuntimeError("Copia dañada: "+name)
+
+def restore(folder):
+    verify(folder)
+    for name,dest in targets.items():
+        src = folder/name
+        if src.is_file():
+            replace(src,dest,src.stat().st_mode & 0o777)
+        elif (folder/"checksums").exists() and dest.is_file():
+            dest.unlink(missing_ok=True)
+
+def recover():
+    if pending.exists():
+        restore(pending)
+        shutil.rmtree(pending)
+    if retired.exists():
+        if previous.exists():
+            shutil.rmtree(retired)
+        else:
+            retired.rename(previous)
+    sync_dir(state)
+
+recover()
+if operation.startswith("--recover"):
+    sys.exit(0)
+install = operation == "--install-locked"
+if install:
+    source = Path(sys.argv[3])
+    (source/"current.sha").write_text(sys.argv[4]+"\n")
+elif previous.exists():
+    verify(previous)
+    source = previous
+elif (state/"previous-index.html").exists():
+    source = None
+else:
+    sys.exit("No hay copia anterior.")
+
+# Publicar el diario solo una vez que esté completo. El motor de rescate
+# permanece disponible aunque la operación reemplace el propio script.
+with tempfile.TemporaryDirectory(dir=state) as work:
+    backup = Path(work)/"bundle"
+    backup.mkdir()
+    hashes = {}
+    for name,path in targets.items():
+        if path.is_file():
+            replace(path,backup/name,path.stat().st_mode & 0o777)
+        hashes[name] = checksum(backup/name) if (backup/name).exists() else None
+    (backup/"checksums").write_text(json.dumps(hashes))
+    with (backup/"checksums").open() as f:
+        os.fsync(f.fileno())
+    replace(engine,backup/"recover",0o700)
+    verify(backup)
+    backup.rename(pending)
+    sync_dir(state)
+    try:
+        if install:
+            for name,dest in targets.items():
+                if name != "blocked.sha":
+                    replace(source/name,dest,0o755 if name in ("reytv-update","reytv-rollback") else 0o644)
+            targets["blocked.sha"].unlink(missing_ok=True)
+        else:
+            if source:
+                restore(source)
+            else:
+                replace(state/"previous-index.html",app/"index.html",0o644)
+                if (state/"previous.sha").exists():
+                    replace(state/"previous.sha",state/"current.sha",0o600)
+            if (pending/"current.sha").exists():
+                replace(pending/"current.sha",state/"blocked.sha",0o600)
+        if previous.exists():
+            previous.rename(retired)
+        pending.rename(previous)
+        sync_dir(state)
+    except BaseException:
+        recover()
+        raise
+if retired.exists():
+    shutil.rmtree(retired)
+if not install:
+    print("Versión anterior de ReyTV y sus servicios restaurada.")
+PY

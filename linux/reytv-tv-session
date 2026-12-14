@@ -30,6 +30,7 @@ if [[ -f "$STATE/tv-session.log" && $(stat -c%s "$STATE/tv-session.log") -gt 104
 fi
 exec >>"$STATE/tv-session.log" 2>&1
 printf "\n=== Sesion TV 1.0.0: %s ===\n" "$(date -Is)"
+if [[ -f "$STATE/pending/recover" ]]; then bash "$STATE/pending/recover" --recover; fi
 [ -s "$APP/index.html" ] && [ -s "$BIN/reytv-server.py" ] || { echo "Falta la instalación de ReyTV."; exit 1; }
 browser=''
 for name in google-chrome-stable google-chrome chromium chromium-browser; do
