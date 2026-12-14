@@ -10,6 +10,8 @@ cp "$root/index.html" "$XDG_DATA_HOME/reytv/"
 cp "$root"/linux/reytv-{server,native}.py "$HOME/.local/bin/"
 sed -e "s|/usr/local/share/reytv-tv/openbox.xml|$root/linux/openbox-tv.xml|" \
     -e "s|/usr/local/bin/reytv-tv-session|$temp/session|g" "$root/linux/reytv-tv-session" > "$temp/session"
+sed -i '/^    last_control = 0/a\    print("control key",control_key,controls,pid,flush=True)
+ /if event.type==2 and controls/a\                    print("F9 received",flush=True)' "$HOME/.local/bin/reytv-server.py"
 cat > "$HOME/.local/bin/google-chrome-stable" <<'BROWSER'
 #!/usr/bin/env bash
 echo "${!#}" >> "$HOME/launches"
@@ -43,8 +45,24 @@ for i in {1..50}; do
 done
 xdotool windowactivate --sync "$window"
 xdotool getactivewindow getwindowname
-sleep .4
-xdotool key F9
+sleep 1
+xdotool key --clearmodifiers F9
+sleep 1
+if [[ $(wc -l < "$temp/launches") == 1 ]]; then
+  pstree -p "$pid" || true
+  ls "$XDG_STATE_HOME/reytv"
+  xmodmap -pk | grep -w F9 || true
+  python3 - <<'PYTEST'
+import ctypes as c
+x=c.CDLL("libX11.so.6")
+xt=c.CDLL("libXtst.so.6")
+x.XOpenDisplay.restype=c.c_void_p
+d=c.c_void_p(x.XOpenDisplay(None))
+code=x.XKeysymToKeycode(d, x.XStringToKeysym(b"F9"))
+for pressed in (1,0): xt.XTestFakeKeyEvent(d,code,pressed,0)
+x.XSync(d,0)
+PYTEST
+fi
 check 2 '#control'
 kill -USR1 "$pid"
 check 3 ''
