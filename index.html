@@ -143,7 +143,7 @@
     .native-modal .virtual-keyboard button.wide { grid-column:span 2; }
     .native-modal input { font:inherit; width:100%; padding:12px; }
 
-    /* 0.5.1: interfaz de diez pies, un único menú de categorías. */
+    /* 1.0.0: interfaz de diez pies, un único menú de categorías. */
     .settings-panel.tv-settings,.tv-mode .settings-panel.tv-settings{max-width:none;width:100%;display:grid;grid-template-columns:minmax(210px,26%) minmax(0,1fr);gap:clamp(16px,3vw,48px);padding:0;background:none;border:0;border-radius:0;align-items:start}
     .tv-settings [hidden]{display:none!important}
     .tv-settings .settings-rail{background:linear-gradient(150deg,#172544,#11192c);border:1px solid #41567d66;border-radius:20px;padding:clamp(12px,1.5vw,22px);min-height:470px}
@@ -194,7 +194,7 @@
     @media(max-height:650px){.tv-settings .settings-rail{min-height:0}.settings-category{min-height:48px;padding:8px}.settings-rail-footer{margin-top:12px;padding-top:10px}.settings-stage{max-height:calc(100vh - 130px)}}
     @media(max-width:680px){.settings-panel.tv-settings,.tv-mode .settings-panel.tv-settings{grid-template-columns:1fr;gap:14px}.settings-categories{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-rail-footer{display:none}.settings-stage{max-height:none;overflow:visible}}
 
-    /* 0.5.1 · Pantallas de consola, sin documento desplazable en TV. */
+    /* 1.0.0 · Pantallas de consola, sin documento desplazable en TV. */
     body{background:radial-gradient(ellipse at 88% -15%,#254b8a 0,transparent 52%),radial-gradient(ellipse at 0% 100%,#29204c 0,transparent 44%),#080f20}
     .brand-icon{background:linear-gradient(145deg,#e9f3ff,#8ab8ff 48%,#5261df);color:#101d46;box-shadow:0 5px 28px #7b95ff50}
     .nav button[aria-current="page"]{background:linear-gradient(125deg,#315bc0,#383885);box-shadow:inset 0 0 0 1px #8aafff66,0 6px 22px #214b9d35}
@@ -287,13 +287,67 @@
     .light-effects .app-card,.light-effects .keyboard-deck,.light-effects .settings-feature-icon,.light-effects .brand-icon{box-shadow:none}
     .light-effects .app-card:hover,.light-effects .app-card:focus-visible,.light-effects .tv-settings button:focus,.light-effects .tv-settings button:focus-visible{filter:none;transform:none;box-shadow:none;outline:3px solid #eaf2ff}
     @media(max-width:680px){.perf-metrics{grid-template-columns:1fr}.perf-details{grid-template-columns:1fr}}
+    /* Living Room · marca, cuadrícula 16:9 y controles */
+    .brand svg{width:1.55em;color:#76efda}
+    .brand i{color:#76efda}
+    #notice{position:fixed;bottom:5vh;left:50%;transform:translateX(-50%);z-index:50;background:#eafffa;color:#062623;padding:1em 2em;border-radius:1em;font-weight:700}
+    #notice:empty,.hints{display:none}
+    @media(min-width:950px) and (min-height:600px){
+      body.tv-mode,body.tv-mode:has(#settings){background:radial-gradient(ellipse at 12% 0%,#163744,transparent 58%),linear-gradient(115deg,#07151e,#100e21)}
+      .tv-mode:before,.tv-mode .card-sub{display:none}
+      .tv-mode .shell{max-width:none;padding:4.5vh 5vw 3.8vh}
+      .tv-mode .topbar{padding:0 .8vw 1.5vh}
+      .tv-mode .brand{font-size:2vw;gap:.6vw}
+      .tv-mode .nav button{font-size:1.33vw;border-radius:2em}
+      .tv-mode .nav button[aria-current]{background:#dffff6;color:#092129}
+      .tv-mode .today,.tv-mode .chip{font-size:1.12vw;color:#b6cbd5}
+      .tv-mode .clock{font-size:1.8vw}
+      .tv-mode .chip{border:none;background:none}
+      .tv-mode .section-title{margin:5vh .6vw 2.5vh}
+      .tv-mode .section-title h2{font-size:2.4vw;letter-spacing:-.045em}
+      .tv-mode #apps.grid{gap:1.55vw;padding:.6vw}
+      .tv-mode .app-card{justify-content:center;border-radius:1.45vw;background:radial-gradient(ellipse at 75% 0%,var(--tile1),transparent 90%),var(--tile2);text-align:center}
+      .tv-mode .app-card:before{display:none}
+      .tv-mode .app-card:after{inset:60% -35% auto -25%;height:120%;width:auto;border:0;border-radius:50%;background:#ffffff07;transform:rotate(-16deg);box-shadow:0 -1px #ffffff0e,0 -1.3vw #ffffff04,0 -2.7vw #ffffff03}
+      .tv-mode .app-card:is(:hover,:focus){outline:.29vw solid #cafff6;outline-offset:.19vw;transform:none;filter:none}
+      .tv-mode .card-title{font-size:2.25vw;letter-spacing:-.045em;line-height:1.05;text-shadow:none}
+      .tv-mode .fav-btn{background:transparent;border:none;color:#ffffffa1;font-size:1.8vw;top:.65vw;right:.65vw;padding:0;width:2.6vw;height:2.6vw}
+      .tv-mode .fav-btn[aria-pressed=true]{color:#fff}
+      .tv-mode .fav-btn:hover{background:#0005}
+      .tv-mode [data-service=youtube] .card-title{letter-spacing:-.08em;display:flex;align-items:center;gap:.35vw}
+      [data-service=youtube] svg{width:1.38em}
+      .tv-mode [data-service=netflix] .card-title{font-size:3.1vw;letter-spacing:.015em;text-transform:uppercase;transform:scaleX(.72);color:#ff394b}
+      .tv-mode [data-service=prime] .card-title{text-transform:lowercase;letter-spacing:-.06em}
+      [data-service=prime] svg{position:absolute;top:98%;left:25%;width:54%;color:#4dcfff}
+      [data-service=disney] svg{position:absolute;bottom:83%;left:0;width:100%;color:#8df9ff}
+      .tv-mode [data-service=disney] .card-title{font:italic bold 3.1vw Georgia,serif;letter-spacing:-.065em}
+      .tv-mode [data-service=max] .card-title{font-size:4vw;letter-spacing:-.09em;text-transform:lowercase}
+      .tv-mode [data-service=spotify] .card-title{display:flex;align-items:center;gap:.44vw}
+      [data-service=spotify] svg{width:1.27em}
+      .tv-mode [data-service=twitch] .card-title{text-transform:lowercase;font-size:3vw;letter-spacing:-.075em;text-shadow:.09em .09em #380c78}
+      .tv-mode [data-service=plex] .card-title{font-size:3vw;letter-spacing:-.07em}
+      [data-service=plex] b{color:#ffc14b}
+      .tv-mode[data-screen=inicio] .hints{display:flex;gap:2.2vw;margin:2.8vh 1vw 0;color:#b5c9d4;font-size:1.18vw;align-items:center}
+      .hints span:first-child{margin-right:auto;color:#e4f5fa}
+      .hints b{color:#82ecd9;margin-right:.35em}
+      .tv-mode .settings-category.active,.tv-mode .settings-feature-icon,.tv-mode .primary{background:#86efdb;color:#092529;border-color:transparent;box-shadow:none}
+      .tv-mode .settings-category.active :is(small,span,svg){color:inherit}
+      .tv-mode .settings-kicker{color:#86efdb}
+      .tv-mode .settings-stage{padding-inline:1vw}
+      .tv-mode .settings-category strong{font-size:1.25vw}
+      .tv-mode .settings-category small{font-size:1vw}
+      .tv-mode .settings-categories{padding:6px}
+      .tv-mode:not(.light-effects) #apps{animation:arrive .19s ease-out}
+      @keyframes arrive{from{opacity:.4;transform:translateY(6px)}}
+    }
+    @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
   </style>
 </head>
 <body>
   <main class="shell">
     <header class="topbar">
       <div class="lefthead">
-        <a class="brand" href="#inicio" id="brand" aria-label="Ir al inicio de ReyTV"><span class="brand-icon">R</span><span>Rey<i>TV</i></span></a>
+        <a class="brand" href="#inicio" id="brand" aria-label="Ir al inicio de ReyTV"><svg viewBox="0 0 48 40" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 3 15 13 24 1 33 13 46 3 40 35H8Z M19 15V30L32 22Z"/></svg><span>Rey<i>TV</i></span></a>
         <nav class="nav" aria-label="Navegación principal">
           <button type="button" data-page="inicio" aria-current="page">Inicio</button>
           <button type="button" data-page="aplicaciones">Aplicaciones</button>
@@ -306,7 +360,7 @@
 
     <section id="hero" class="hero" aria-label="Presentación">
       <div class="hero-copy"><span class="eyebrow">Tu espacio de entretenimiento</span><h1>Tu pantalla.<br /><span>Tus reglas.</span></h1><p>Todo lo que te gusta, en un solo lugar. Elige un servicio con las flechas del teclado y presiona Enter para abrirlo.</p><button class="primary" id="watch" type="button">▶ &nbsp; Abrir YouTube</button></div>
-      <div class="hero-art" aria-hidden="true"><div class="orb-ring"></div><div class="orb"></div><div class="art-label"><small>MODO TV</small>ReyTV · 0.5.1</div></div>
+      <div class="hero-art" aria-hidden="true"><div class="orb-ring"></div><div class="orb"></div><div class="art-label"><small>MODO TV</small>ReyTV · 1.0.0</div></div>
     </section>
 
     <section id="content" aria-live="polite">
@@ -315,7 +369,9 @@
       <div id="apps" class="grid"></div><div id="app-pager" class="app-pager hidden"><button type="button" id="app-prev" class="secondary">‹ Anterior</button><span id="app-page-number" role="status"></span><button type="button" id="app-next" class="secondary">Siguiente ›</button></div>
     </section>
     <footer class="footer"><span>ReyTV · Edición CN60 · Aplicaciones web, sin relación comercial con las plataformas.</span><span><kbd class="key">← ↑ ↓ →</kbd> Navegar &nbsp; <kbd class="key">Enter</kbd> Abrir &nbsp; <kbd class="key">Esc</kbd> Volver &nbsp; <kbd class="key">/</kbd> Buscar</span></footer>
+    <div class="hints"><span id="selection"></span><span><b>F2</b> Favorito</span><span><b>/</b> Buscar</span><span><b>Enter</b> Abrir</span></div>
   </main>
+  <div role="status" id="notice"></div>
 
   <div id="modal" class="overlay hidden" role="presentation">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -343,14 +399,14 @@
     const settingsIcons={performance:'<path d="M4 17a8 8 0 1 1 16 0M12 13l4-4"/><circle cx="12" cy="13" r="1"/>',wifi:'<path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r="1"/>',bluetooth:'<path d="M12 2v20l7-6-14-9m7-5 7 6L5 17"/>',sound:'<path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',updates:'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7M4 20v-7h7"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3m0 3h.01"/>'};
     const settingIcon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${settingsIcons[name]}</svg>`;
     const builtIn = [
-      { id:'youtube', name:'YouTube', url:'https://www.youtube.com/', subtitle:'Videos, música y mucho más', c1:'#70231f',c2:'#200d16', glow:'#fb574e',badge:'VIDEOS' },
-      { id:'netflix', name:'Netflix', url:'https://www.netflix.com/', subtitle:'Series y películas', c1:'#681b29',c2:'#160c17',glow:'#df254d',badge:'STREAMING' },
-      { id:'prime', name:'Prime Video', url:'https://www.primevideo.com/', subtitle:'Películas y series', c1:'#124a7d',c2:'#11243a',glow:'#269ce8',badge:'STREAMING' },
-      { id:'disney', name:'Disney+', url:'https://www.disneyplus.com/', subtitle:'Historias para disfrutar', c1:'#1c4381',c2:'#111b42',glow:'#607ffc',badge:'STREAMING' },
-      { id:'max', name:'Max', url:'https://www.max.com/', subtitle:'Películas y series',c1:'#3e287a',c2:'#171530',glow:'#9874f8',badge:'STREAMING' },
-      { id:'spotify', name:'Spotify', url:'https://open.spotify.com/', subtitle:'Tu música favorita',c1:'#155c46',c2:'#102822',glow:'#24ad76',badge:'MÚSICA' },
-      { id:'twitch', name:'Twitch', url:'https://www.twitch.tv/', subtitle:'Directos y creadores',c1:'#3d2a68',c2:'#19142d',glow:'#9569fb',badge:'DIRECTOS' },
-      { id:'plex', name:'Plex', url:'https://app.plex.tv/', subtitle:'Tu biblioteca multimedia',c1:'#675321',c2:'#2b2418',glow:'#e5b84f',badge:'MULTIMEDIA' },
+      { id:'youtube', name:'YouTube', url:'https://www.youtube.com/', subtitle:'Videos, música y mucho más', c1:'#534056',c2:'#281d30', glow:'#fb574e',badge:'VIDEOS' },
+      { id:'netflix', name:'Netflix', url:'https://www.netflix.com/', subtitle:'Series y películas', c1:'#43131f',c2:'#110e15',glow:'#df254d',badge:'STREAMING' },
+      { id:'prime', name:'Prime Video', url:'https://www.primevideo.com/', subtitle:'Películas y series', c1:'#096ab6',c2:'#11243a',glow:'#269ce8',badge:'STREAMING' },
+      { id:'disney', name:'Disney+', url:'https://www.disneyplus.com/', subtitle:'Historias para disfrutar', c1:'#137499',c2:'#111b42',glow:'#607ffc',badge:'STREAMING' },
+      { id:'max', name:'Max', url:'https://www.max.com/', subtitle:'Películas y series',c1:'#4345eb',c2:'#16135b',glow:'#9874f8',badge:'STREAMING' },
+      { id:'spotify', name:'Spotify', url:'https://open.spotify.com/', subtitle:'Tu música favorita',c1:'#12654d',c2:'#102822',glow:'#24ad76',badge:'MÚSICA' },
+      { id:'twitch', name:'Twitch', url:'https://www.twitch.tv/', subtitle:'Directos y creadores',c1:'#9852fa',c2:'#51239c',glow:'#9569fb',badge:'DIRECTOS' },
+      { id:'plex', name:'Plex', url:'https://app.plex.tv/', subtitle:'Tu biblioteca multimedia',c1:'#674627',c2:'#2b2418',glow:'#e5b84f',badge:'MULTIMEDIA' },
     ];
     const $ = (id) => document.getElementById(id);
     const safeStored = () => { try { const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); return raw && typeof raw === 'object' ? raw : {}; } catch { return {}; } };
@@ -374,12 +430,45 @@
       $('today').textContent = new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',weekday:'short',day:'numeric',month:'short'}).format(now);
     }
     clockTick(); setInterval(clockTick,30000);
+    const marks={
+      youtube:'<svg viewBox="0 0 40 28"><rect width="40" height="28" rx="8" fill="#ff1736"/><path fill="white" d="M16 7v14l12-7Z"/></svg>',
+      prime:'<svg viewBox="0 0 100 24"><path fill="currentColor" d="M0 0Q42 24 90 6Q51 37 0 0M78 3Q89 -1 98 2Q98 11 90 17L93 6Z"/></svg>',
+      disney:'<svg viewBox="0 0 100 30"><path fill="currentColor" d="M2 25Q50 -24 96 26Q51 -17 2 25"/></svg>',
+      spotify:'<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#52f797"/><path d="M7 14Q20 10 33 16M9 21Q20 17 31 23M11 27Q20 24 29 29" fill="none" stroke="#093a29" stroke-width="3" stroke-linecap="round"/></svg>'
+    };
+    let noticeTimer,selectionFrame;
+    function notify(text){
+      clearTimeout(noticeTimer);$('notice').textContent=text;
+      noticeTimer=setTimeout(()=>$('notice').textContent='',3200);
+    }
+    window.addEventListener('offline',()=>notify('Sin conexión · Revisa la red en Ajustes'));
+    window.addEventListener('online',()=>notify('Conexión disponible'));
+    window.addEventListener('pageshow',()=>$('notice').textContent='');
     function makeAppCard(a) {
       const wrap = document.createElement('div'); wrap.className='app-wrap';
       const anchor = document.createElement('a'); anchor.className='app-card'; anchor.href=a.url; anchor.target=TV_MODE?'_self':'_blank'; anchor.rel='noopener noreferrer';
       anchor.style.setProperty('--tile1',a.c1||'#30436b'); anchor.style.setProperty('--tile2',a.c2||'#151b2f'); anchor.style.setProperty('--glow',a.glow||'#587ac8');
       anchor.setAttribute('aria-label',`Abrir ${a.name}`);
       anchor.innerHTML=`<span class="card-top">${safeText(a.badge||'PERSONALIZADA')}</span><span><span class="card-title">${safeText(a.name)}</span><span class="card-sub">${safeText(a.subtitle||'Acceso web')}</span></span><span class="external" aria-hidden="true">↗</span>`;
+      if(TV_MODE){
+        if(builtIn.includes(a)){
+          anchor.dataset.service=a.id;
+          const label=anchor.querySelector('.card-title');
+          if(a.id==='plex')label.innerHTML='Ple<b>x</b>';
+          if(marks[a.id])label.insertAdjacentHTML('afterbegin',marks[a.id]);
+        }
+        anchor.addEventListener('focus',()=>{
+          if(page!=='inicio')return;
+          cancelAnimationFrame(selectionFrame);
+          selectionFrame=requestAnimationFrame(()=>$('selection').textContent=a.subtitle||a.name);
+        });
+        anchor.addEventListener('mouseenter',()=>{if(!modalType&&!keyboardTarget)focusSilently(anchor);});
+        anchor.addEventListener('click',e=>{
+          if(!navigator.onLine){e.preventDefault();notify('Sin conexión · Revisa la red en Ajustes');return;}
+          try{localStorage.setItem('reytv-last',a.id);}catch{}
+          notify('Abriendo '+a.name+'…');
+        });
+      }
       wrap.appendChild(anchor);
       const fav = document.createElement('button'); fav.className='fav-btn';fav.type='button';if(TV_MODE)fav.tabIndex=-1;fav.dataset.appId=a.id;fav.textContent=favorites.has(a.id)?'★':'☆';fav.title=`${favorites.has(a.id)?'Quitar de':'Añadir a'} favoritos: ${a.name}`;fav.setAttribute('aria-label',fav.title);fav.setAttribute('aria-pressed',String(favorites.has(a.id)));
       fav.addEventListener('click',()=>{
@@ -395,7 +484,7 @@
       const b=document.createElement('button'); b.type='button';b.className='utility-card';b.innerHTML='<span class="utility-icon">＋</span><span><strong>Añadir servicio</strong><small>Crea un acceso a otra página web</small></span>';b.addEventListener('click',()=>openModal('add'));return b;
     }
     function render(){
-      const sections={inicio:TV_MODE?['Tus aplicaciones','F8 · Inicio']:['Para ver hoy','Tu selección'],aplicaciones:['Todas las aplicaciones','Servicios web'],favoritos:['Tus favoritos','Elegidas por ti'],ajustes:['Ajustes','ReyTV 0.5.1']};
+      const sections={inicio:TV_MODE?['Tus aplicaciones','F8 · Inicio']:['Para ver hoy','Tu selección'],aplicaciones:['Todas las aplicaciones','Servicios web'],favoritos:['Tus favoritos','Elegidas por ti'],ajustes:['Ajustes','ReyTV 1.0.0']};
       const [title,chip]=sections[page]; $('section-heading').textContent=title;$('section-chip').textContent=chip;
       $('hero').classList.toggle('hidden',page!=='inicio');$('searchrow').classList.toggle('hidden',page!=='aplicaciones');
       document.querySelectorAll('[data-page]').forEach(btn=>{if(btn.dataset.page===page)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');});
@@ -405,7 +494,7 @@
       if(page==='ajustes'){
         const panel=document.createElement('div');panel.id='settings';panel.className='settings-panel tv-settings';
         const categories=[['wifi','Red e Internet','Wi-Fi y conexiones'],['bluetooth','Bluetooth','Dispositivos inalámbricos'],['sound','Sonido','Volumen del equipo'],['updates','Actualizaciones','Software de ReyTV'],['performance','Rendimiento','Recursos y vídeo'],['help','Ayuda y controles','Atajos y mantenimiento']];
-        panel.innerHTML='<aside class="settings-rail" aria-label="Categorías de ajustes"><p class="settings-kicker">DISPOSITIVO</p><div class="settings-categories"></div><div class="settings-rail-footer"><span>ReyTV</span><small>VERSIÓN 0.5.1</small></div></aside><div class="settings-stage"><div id="settings-native-slot"></div><section data-settings-pane="updates" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('updates')+'</div><div><p class="settings-kicker">SOFTWARE</p><h2>Actualizaciones</h2><p>Tu ReyTV, siempre al día.</p></div></div><div class="update-box"><div class="update-version"><span>Versión de ReyTV</span><strong id="settings-version">0.5.1</strong></div><p id="update-message" class="update-message" role="status" aria-live="polite">Comprobando el actualizador...</p><div class="update-actions"><button class="primary" id="check-update" type="button" disabled>Buscar actualizaciones</button><button class="secondary" id="apply-update" type="button" disabled>Actualizar ahora</button><button class="secondary" id="undo-update" type="button" disabled>Volver a la versión anterior</button></div><p id="update-bootstrap" class="update-message" hidden></p></div><p class="settings-footnote">Conserva favoritos y aplicaciones. Debian y el firmware se actualizan por separado.</p></section><section data-settings-pane="performance" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('performance')+'</div><div><p class="settings-kicker">PERFORMANCE UPDATE</p><h2>Rendimiento</h2><p>Recursos de tu equipo · diagnóstico puntual</p></div></div><div class="perf-metrics">'+[['cpu','Procesador'],['ram','Memoria'],['disk','Almacenamiento']].map(([id,name])=>'<div class="perf-metric"><span>'+name+'</span><strong id="perf-'+id+'">—</strong><div class="perf-track"><div id="perf-'+id+'-bar"></div></div><small id="perf-'+id+'-detail"></small></div>').join('')+'</div><div class="perf-details"><div><span>Navegador TV</span><strong id="perf-browser">—</strong></div><div><span>GPU / VA-API</span><strong id="perf-video">—</strong></div><div><span>H.264 por hardware</span><strong id="perf-h264">—</strong></div><div><span>ZRAM</span><strong id="perf-zram">—</strong></div><div><span>Perfil de Chrome</span><strong id="perf-session">—</strong></div></div><p id="perf-note" class="settings-footnote" role="status">La prueba del controlador no confirma que Netflix lo esté usando.</p><div class="native-actions"><button type="button" id="perf-refresh">Medir nuevamente</button><button type="button" id="perf-effects" aria-pressed="true">Efectos ligeros: Sí</button></div></section><section data-settings-pane="help" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('help')+'</div><div><p class="settings-kicker">ASISTENCIA</p><h2>Ayuda y controles</h2><p>Todo lo necesario para moverte por ReyTV.</p></div></div><div class="settings-keylist"><div><b>Flechas</b><span>Navegar</span></div><div><b>Enter</b><span>Seleccionar</span></div><div><b>Esc</b><span>Volver</span></div><div><b>F8</b><span>Inicio desde una aplicación</span></div><div><b>F2</b><span>Marcar favorito</span></div><div><b>Ctrl + Alt + Esc</b><span>Escritorio de mantenimiento</span></div><div><b>Ctrl + Alt + M</b><span>Terminal de mantenimiento</span></div></div><div class="pointer-pref"><div><strong>Desplazamiento por puntero</strong><small>Solo en listas largas, fuera de la zona central.</small></div><button type="button" id="pointer-scroll-toggle" class="secondary" aria-pressed="true">Activado</button></div><button type="button" class="secondary" id="settings-help">Ver ayuda del teclado</button></section></div>';
+        panel.innerHTML='<aside class="settings-rail" aria-label="Categorías de ajustes"><p class="settings-kicker">DISPOSITIVO</p><div class="settings-categories"></div><div class="settings-rail-footer"><span>ReyTV</span><small>VERSIÓN 1.0.0</small></div></aside><div class="settings-stage"><div id="settings-native-slot"></div><section data-settings-pane="updates" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('updates')+'</div><div><p class="settings-kicker">SOFTWARE</p><h2>Actualizaciones</h2><p>Tu ReyTV, siempre al día.</p></div></div><div class="update-box"><div class="update-version"><span>Versión de ReyTV</span><strong id="settings-version">1.0.0</strong></div><p id="update-message" class="update-message" role="status" aria-live="polite">Comprobando el actualizador...</p><div class="update-actions"><button class="primary" id="check-update" type="button" disabled>Buscar actualizaciones</button><button class="secondary" id="apply-update" type="button" disabled>Actualizar ahora</button><button class="secondary" id="undo-update" type="button" disabled>Volver a la versión anterior</button></div><p id="update-bootstrap" class="update-message" hidden></p></div><p class="settings-footnote">Conserva favoritos y aplicaciones. Debian y el firmware se actualizan por separado.</p></section><section data-settings-pane="performance" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('performance')+'</div><div><p class="settings-kicker">SISTEMA</p><h2>Rendimiento</h2><p>Recursos de tu equipo · diagnóstico puntual</p></div></div><div class="perf-metrics">'+[['cpu','Procesador'],['ram','Memoria'],['disk','Almacenamiento']].map(([id,name])=>'<div class="perf-metric"><span>'+name+'</span><strong id="perf-'+id+'">—</strong><div class="perf-track"><div id="perf-'+id+'-bar"></div></div><small id="perf-'+id+'-detail"></small></div>').join('')+'</div><div class="perf-details"><div><span>Navegador TV</span><strong id="perf-browser">—</strong></div><div><span>GPU / VA-API</span><strong id="perf-video">—</strong></div><div><span>H.264 por hardware</span><strong id="perf-h264">—</strong></div><div><span>ZRAM</span><strong id="perf-zram">—</strong></div><div><span>Perfil de Chrome</span><strong id="perf-session">—</strong></div></div><p id="perf-note" class="settings-footnote" role="status">La prueba del controlador no confirma que Netflix lo esté usando.</p><div class="native-actions"><button type="button" id="perf-refresh">Medir nuevamente</button><button type="button" id="perf-effects" aria-pressed="true">Efectos ligeros: Sí</button></div></section><section data-settings-pane="help" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('help')+'</div><div><p class="settings-kicker">ASISTENCIA</p><h2>Ayuda y controles</h2><p>Todo lo necesario para moverte por ReyTV.</p></div></div><div class="settings-keylist"><div><b>Flechas</b><span>Navegar</span></div><div><b>Enter</b><span>Seleccionar</span></div><div><b>Esc</b><span>Volver</span></div><div><b>F8</b><span>Inicio desde una aplicación</span></div><div><b>F2</b><span>Marcar favorito</span></div><div><b>Ctrl + Alt + Esc</b><span>Escritorio de mantenimiento</span></div><div><b>Ctrl + Alt + M</b><span>Terminal de mantenimiento</span></div></div><div class="pointer-pref"><div><strong>Desplazamiento por puntero</strong><small>Solo en listas largas, fuera de la zona central.</small></div><button type="button" id="pointer-scroll-toggle" class="secondary" aria-pressed="true">Activado</button></div><button type="button" class="secondary" id="settings-help">Ver ayuda del teclado</button></section></div>';
         const rail=panel.querySelector('.settings-categories');
         for(const [id,label,desc] of categories){
           const item=document.createElement('button');item.type='button';item.className='settings-category';item.dataset.settingsCategory=id;
@@ -640,7 +729,7 @@
         await reloadWhenReady();
       }));
     }
-    function goPage(next,remember=true){if(!['inicio','aplicaciones','favoritos','ajustes'].includes(next))return;if(remember&&next!==page){pageHistory.push(page);if(pageHistory.length>40)pageHistory.shift();}settingsDetail=false;if(keyboardTarget)closeKeyboard(false);stopPointerScroll();page=next;appPage=0;searchText='';$('search').value='';render();$('content').scrollTop=0;window.scrollTo({top:0,behavior:'instant'});}
+    function goPage(next,remember=true){if(!['inicio','aplicaciones','favoritos','ajustes'].includes(next))return;if(remember&&next!==page){pageHistory.push(page);if(pageHistory.length>40)pageHistory.shift();}settingsDetail=false;if(keyboardTarget)closeKeyboard(false);stopPointerScroll();page=next;appPage=0;searchText='';$('search').value='';render();if(TV_MODE&&page==='inicio')focusHome();$('content').scrollTop=0;window.scrollTo({top:0,behavior:'instant'});}
     document.querySelectorAll('[data-page]').forEach(btn=>btn.addEventListener('click',()=>goPage(btn.dataset.page)));
     function goBack(){
       stopPointerScroll();
@@ -670,7 +759,7 @@
     function openModal(type){
       focusBeforeModal=document.activeElement;modalType=type;
       if(type==='add'){$('modal-content').innerHTML='<h2 id="modal-title">Añadir servicio</h2><p>Guarda un acceso directo a una página web. Solo se permiten direcciones HTTPS.</p><form id="add-form"><label class="field"><span>Nombre</span><input name="name" id="custom-name" maxlength="34" required placeholder="Ej. Crunchyroll" /></label><label class="field"><span>Dirección web</span><input name="url" id="custom-url" inputmode="url" required placeholder="https://www.ejemplo.com" /></label><div class="error" id="form-error" role="alert"></div><div class="dialog-actions"><button type="button" class="secondary" data-close>Cancelar</button><button class="primary" type="submit">Guardar acceso</button></div></form>'; $('add-form').addEventListener('submit',addCustom);}
-      else{$('modal-content').innerHTML='<h2 id="modal-title">Control con teclado</h2><p>La primera versión está pensada para funcionar sin mouse desde su pantalla principal.</p><ul class="help-list"><li><b>Flechas</b>: moverte entre botones y tarjetas.</li><li><b>Enter</b>: abrir o seleccionar.</li><li><b>Escape</b>: cerrar ventanas o volver al inicio.</li><li><b>/</b>: buscar servicios.</li><li><b>Ctrl + W</b>: cerrar la pestaña del servicio para volver.</li><li><b>F11</b>: alternar pantalla completa si el navegador lo permite.</li></ul><div class="dialog-actions"><button class="primary" type="button" data-close>Entendido</button></div>';}
+      else{$('modal-content').innerHTML='<h2 id="modal-title">Control con teclado</h2><p>F8 vuelve a Inicio desde cualquier aplicación en modo TV.</p><ul class="help-list"><li><b>Flechas</b>: moverte entre botones y tarjetas.</li><li><b>Enter</b>: abrir o seleccionar.</li><li><b>Escape</b>: cerrar ventanas o volver al inicio.</li><li><b>/</b>: buscar servicios.</li><li><b>Ctrl + W</b>: cerrar la pestaña del servicio para volver.</li><li><b>F11</b>: alternar pantalla completa si el navegador lo permite.</li></ul><div class="dialog-actions"><button class="primary" type="button" data-close>Entendido</button></div>';}
       $('modal').classList.remove('hidden');$('modal').addEventListener('click',overlayClick);
       $('modal').querySelector('[data-close]')?.addEventListener('click',closeModal);
       ($('custom-name')||$('modal').querySelector('[data-close]'))?.focus();
@@ -813,6 +902,13 @@
         if(direction==='ArrowDown'&&index<rail.length-1){rail[index+1].focus();return;}
         if(direction==='ArrowUp'&&index>0){rail[index-1].focus();return;}
       }
+      if(TV_MODE&&focused?.matches('.app-card')&&scope===document){
+        const wrap=focused.parentElement;
+        const sibling=direction==='ArrowRight'?wrap.nextElementSibling:direction==='ArrowLeft'?wrap.previousElementSibling:null;
+        if(sibling?.matches('.app-wrap')&&innerWidth>=950&&!sibling.matches(direction==='ArrowRight'?':nth-child(4n+1)':':nth-child(4n)')){
+          focusSilently(sibling.firstElementChild);return;
+        }
+      }
       const nodes=[...scope.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled])')].filter(node=>node.getClientRects().length>0 && !node.closest('.hidden') && !(TV_MODE&&node.classList.contains('fav-btn')));
       if(nodes.length===0)return;
       const active=document.activeElement; const source=nodes.includes(active)?active:nodes[0];
@@ -829,7 +925,7 @@
       if(keyboardKey(event))return;
       const inputMode=isTextEntry(document.activeElement);
       if(TV_MODE&&event.key==='F2'&&!modalType&&!inputMode){event.preventDefault();document.activeElement?.closest('.app-wrap')?.querySelector('.fav-btn')?.click();return;}
-      if(event.key==='Escape'){
+      if(['Escape','BrowserBack','GoBack'].includes(event.key)){
         if(inputMode&&!modalType){document.activeElement.blur();return;}
         event.preventDefault();goBack();return;
       }
@@ -840,8 +936,15 @@
       if(event.key==='Backspace'&&!inputMode&&!modalType){event.preventDefault();goBack();return;}
       if(event.key.startsWith('Arrow')&&!inputMode){event.preventDefault();if(modalType){moveFocus(event.key,$('modal'));}else moveFocus(event.key);}
     });
+    function focusHome(){
+      let last;
+      try{last=localStorage.getItem('reytv-last');}catch{}
+      const tile=[...document.querySelectorAll('.fav-btn')].find(el=>el.dataset.appId===last);
+      focusSilently(tile?.previousElementSibling||document.querySelector('.app-card'));
+    }
+    if(TV_MODE&&location.hash==='#control')page='ajustes';
     render();
-    if(TV_MODE)requestAnimationFrame(()=>document.querySelector('.app-card')?.focus({preventScroll:true}));
+    if(TV_MODE&&page==='inicio')focusHome();
   })();
   </script>
 </body>

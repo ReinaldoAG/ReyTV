@@ -44,7 +44,7 @@ jobs:
           Path('/tmp/reytv-script.js').write_text(script.group(1))
           assert 'settings-categories' in html
           assert 'data-native-tab=' not in html
-          assert 'ReyTV · 0.5.1' in html
+          assert 'ReyTV · 1.0.0' in html
           PY
           node --check /tmp/reytv-script.js
       - name: Navegación en TV con Chromium

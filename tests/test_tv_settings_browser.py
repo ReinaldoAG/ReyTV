@@ -129,7 +129,7 @@ def test(browser, width, height):
     page.locator("#keyboard-done").click()
     assert not page.locator("#screen-keyboard").is_visible()
     assert page.locator("#apps .app-card").count() == 1
-    assert page.locator("#apps .app-card").inner_text().find("Netflix") >= 0
+    assert page.locator("#apps .app-card").text_content().find("Netflix") >= 0
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight + 1")
     page.locator("#back-button").click()
     assert page.locator("#search").input_value() == ""

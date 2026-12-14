@@ -34,8 +34,8 @@ for script in reytv-tv-session reytv-tv-disable; do bash -n "$src/linux/$script"
 python3 -c 'import sys,xml.etree.ElementTree as E; E.parse(sys.argv[1])' "$src/linux/openbox-tv.xml"
 python3 -m py_compile "$src/linux/reytv-server.py" "$src/linux/reytv-native.py"
 [ -s "$src/linux/reytv-native.py" ] || { echo 'Faltan los controles nativos.'; exit 1; }
-grep -Eq 'ReyTV · 0\.[0-9]+\.[0-9]+' "$src/index.html"
-grep -Fq 'Actualizaciones de ReyTV' "$src/index.html"
+grep -Eq 'ReyTV · [0-9]+\.[0-9]+\.[0-9]+' "$src/index.html"
+grep -Fq 'id="check-update"' "$src/index.html"
 sudo -v
 if ! command -v unclutter >/dev/null; then
   sudo apt-get update --error-on=any
