@@ -173,6 +173,7 @@ class ReyTVHandler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/status":
             self._send(200, {"ready": True, "token": self.server.csrf,
+                             "power": os.environ.get("REYTV_TV_PID", "").isdigit() and Path("/run/systemd/system").is_dir(),
                              "revision": self._current_sha(), "version": self._version(), "full_update": True})
         elif path == "/api/performance":
             try:
@@ -382,7 +383,8 @@ def mouse_overlay():
     title_atom=x.XInternAtom(d,b"_NET_WM_NAME",False)
     legacy_atom=x.XInternAtom(d,b"WM_NAME",False)
     # Tres iconos compactos, ocultos hasta acercar el mouse a la esquina superior derecha.
-    width,height=132,44
+    controls=os.environ.get("REYTV_CONTROL")=="1"
+    width,height=(176 if controls else 132),44
     win=x.XCreateSimpleWindow(d,root,0,0,width,height,1,0x839DD0,0x162745)
     attrs=Attributes();attrs.override_redirect=1
     x.XChangeWindowAttributes(d,win,1<<9,C.byref(attrs))
@@ -453,6 +455,11 @@ def mouse_overlay():
         for xx in (106,111,116):
             x.XDrawLine(d,win,gc,xx,20,xx,22)
             x.XDrawLine(d,win,gc,xx,25,xx,27)
+        if controls:
+            x.XDrawLine(d,win,gc,132,5,132,38)
+            for y,xpos in ((14,149),(22,159),(30,153)):
+                x.XDrawLine(d,win,gc,144,y,165,y)
+                x.XFillRectangle(d,win,gc,xpos-2,y-2,5,5)
         x.XFlush(d)
 
     def send_keys(home):
@@ -608,7 +615,7 @@ def mouse_overlay():
             # invisible que intercepte clics sobre las aplicaciones.
             rr=U();ch=U();rx=I();ry=I();wx=I();wy=I();mask=C.c_uint()
             pointer_ok=bool(x.XQueryPointer(d,root,C.byref(rr),C.byref(ch),C.byref(rx),C.byref(ry),C.byref(wx),C.byref(wy),C.byref(mask)))
-            near=pointer_ok and rx.value>=size[0]-175 and ry.value<=75 and rx.value<size[0] and ry.value>=0
+            near=pointer_ok and rx.value>=size[0]-width-43 and ry.value<=75 and rx.value<size[0] and ry.value>=0
             if active and near:
                 if hover_since is None:hover_since=time.monotonic()
                 if time.monotonic()-hover_since>=.17:
@@ -631,8 +638,7 @@ def mouse_overlay():
             # Reabrir al volver a pulsar un campo editable que conserva el foco.
             # No observar el teclado físico, solo el estado del botón del ratón.
             if active:
-                rr=U();ch=U();rx=I();ry=I();wx=I();wy=I();mask=C.c_uint()
-                if x.XQueryPointer(d,root,C.byref(rr),C.byref(ch),C.byref(rx),C.byref(ry),C.byref(wx),C.byref(wy),C.byref(mask)):
+                if pointer_ok:
                     down=bool(mask.value&(1<<8));kx,ky,ww,hh=key_rect
                     over_key=key_open and kx<=rx.value<kx+ww+2 and ky<=ry.value<ky+hh+2
                     over_bar=mapped and size[0]-width-14<=rx.value<size[0]-14 and 14<=ry.value<14+height
@@ -654,7 +660,7 @@ def mouse_overlay():
                 elif event.type==4 and event.button.button==1:
                     if event.button.window==kw and key_open:
                         key_pressed=key_at(event.button.x,event.button.y);paint_keyboard()
-                    else:pressed=min(2,event.button.x//44) if mapped and active and event.button.window==win else None
+                    else:pressed=event.button.x//44 if mapped and active and event.button.window==win else None
                 elif event.type==5 and event.button.button==1:
                     b=event.button
                     if b.window==kw and key_open:
@@ -662,15 +668,18 @@ def mouse_overlay():
                         if key and key==key_pressed and browser_window()==active:key_event(key)
                         key_pressed=None
                         if key_open:paint_keyboard()
-                    elif pressed is not None and mapped and 0<=b.x<width and 0<=b.y<height and pressed==min(2,b.x//44) and browser_window()==active:
-                        if pressed==2:
+                    elif pressed is not None and mapped and 0<=b.x<width and 0<=b.y<height and pressed==b.x//44 and browser_window()==active:
+                        if pressed==3 and controls:
+                            hide_keyboard()
+                            subprocess.Popen(["/usr/local/bin/reytv-tv-session", "--control"])
+                        elif pressed==2:
                             if key_open:hide_keyboard()
                             else:show_keyboard()
                         else:
                             hide_keyboard();send_keys(pressed==1)
                     pressed=None
             x.XFlush(d)
-            time.sleep(.05)
+            time.sleep(.05 if mapped or near or key_open or field_bounds else .1)
     finally:
         if font:x.XUnloadFont(d,font)
         x.XFreeGC(d,kgc);x.XDestroyWindow(d,kw)

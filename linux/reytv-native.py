@@ -4,6 +4,7 @@
 NetworkManager y BlueZ deciden los permisos de la sesión local (polkit).
 Nunca se devuelven contraseñas ni se guardan en logs.
 """
+import json
 import os
 import ipaddress
 import re
@@ -17,7 +18,7 @@ class NativeError(Exception):
     pass
 
 
-def _run(command, timeout=12):
+def _run(command, timeout=12, *, stdin=None):
     if not shutil.which(command[0]):
         raise NativeError(f"No está instalada la herramienta {command[0]}.")
     # Conservar XDG_RUNTIME_DIR y DBUS_SESSION_BUS_ADDRESS para PipeWire/BlueZ/NM.
@@ -26,7 +27,7 @@ def _run(command, timeout=12):
     try:
         result = subprocess.run(
             command, text=True, capture_output=True, timeout=timeout,
-            check=False, env=env,
+            check=False, env=env, input=stdin,
         )
     except subprocess.TimeoutExpired:
         raise NativeError("La operación tardó demasiado. Prueba nuevamente.") from None
@@ -143,6 +144,19 @@ def bluetooth_status(scan=False):
         return {"available": False, "error": str(exc), "devices": []}
 
 
+def audio_outputs():
+    """Solo salidas reales del servidor de audio de la sesión."""
+    try:
+        sinks = json.loads(_run(["pactl", "--format=json", "list", "sinks"], 4))
+        default = _run(["pactl", "get-default-sink"], 4).strip()
+        return [{"id": s["name"], "label": str(s.get("description") or s["name"])[:90],
+                 "active": s["name"] == default} for s in sinks
+                if isinstance(s, dict) and isinstance(s.get("name"), str)
+                and re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9._:-]{0,255}", s["name"])]
+    except (NativeError, ValueError, TypeError):
+        return []
+
+
 def sound_status():
     try:
         output = _run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"], 5)
@@ -150,7 +164,7 @@ def sound_status():
         if not match:
             raise NativeError("No se detectó salida de audio.")
         return {"available": True, "percent": min(100, round(float(match.group(1)) * 100)),
-                "muted": "[MUTED]" in output}
+                "muted": "[MUTED]" in output, "outputs": audio_outputs()}
     except (NativeError, ValueError) as exc:
         return {"available": False, "error": str(exc)}
 
@@ -173,9 +187,11 @@ def act(operation, args):
         "bt_connect": {"address"},
         "bt_disconnect": {"address"},
         "sound_volume": {"percent"},
+        "sound_output": {"id"},
+        "power": {"action", "confirmed"},
         "sound_mute": {"muted"},
     }
-    if operation not in fields or set(args) != fields[operation]:
+    if not isinstance(operation, str) or operation not in fields or set(args) != fields[operation]:
         raise NativeError("Acción no permitida o parámetros incompletos.")
     if operation == "wifi_toggle":
         if type(args["enabled"]) is not bool:
@@ -192,9 +208,11 @@ def act(operation, args):
         if password:
             if not (8 <= len(password) <= 63 or len(password) == 64 and re.fullmatch("[0-9A-Fa-f]{64}", password)):
                 raise NativeError("La clave WPA debe tener 8-63 caracteres, o 64 dígitos hexadecimales.")
-            cmd += ["password", password]
+            if "\n" in password or "\r" in password:
+                raise NativeError("La clave contiene saltos de línea.")
+            cmd.insert(1, "--ask")
         cmd += ["ifname", iface, "private", "yes"]
-        _run(cmd, 42)
+        _run(cmd, 42, stdin=password + "\n" if password else "")
     elif operation == "wifi_disconnect":
         iface, _, _ = _wifi_iface()
         _run(["nmcli", "device", "disconnect", iface], 12)
@@ -213,6 +231,15 @@ def act(operation, args):
             _run(["bluetoothctl", "connect", addr], 20)
         else:
             _run(["bluetoothctl", "connect" if operation == "bt_connect" else "disconnect", addr], 18)
+    elif operation == "sound_output":
+        if args["id"] not in [item["id"] for item in audio_outputs()]:
+            raise NativeError("Esa salida ya no está disponible.")
+        _run(["pactl", "set-default-sink", args["id"]], 5)
+    elif operation == "power":
+        if (args["confirmed"] is not True or args["action"] not in ("reboot", "poweroff")
+                or not os.environ.get("REYTV_TV_PID", "").isdigit()):
+            raise NativeError("Acción de energía no autorizada.")
+        _run(["systemctl", "--no-ask-password", args["action"]], 10)
     elif operation == "sound_volume":
         amount = args["percent"]
         if type(amount) is not int or not 0 <= amount <= 100:

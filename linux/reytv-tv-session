@@ -11,6 +11,10 @@ STATE="$STATE/reytv"
 PROFILE="$CONF/reytv/chrome-profile"
 KEYRING_PREF="$CONF/reytv/tv-password-store-basic"
 URL='http://127.0.0.1:18763/index.html?tv=1'
+if [ "${1:-}" = "--control" ]; then
+  if [[ "$REYTV_CONTROL" == 1 && "$REYTV_TV_PID" =~ ^[1-9][0-9]+$ ]]; then kill -RTMIN "$REYTV_TV_PID"; fi
+  exit
+fi
 if [ "${1:-}" = "--home" ] 2>/dev/null; then
   if [[ "$REYTV_TV_PID" =~ ^[0-9]+$ ]]; then kill -USR1 "$REYTV_TV_PID"; fi
   exit
@@ -20,8 +24,12 @@ if [ "${1:-}" = "--exit" ] 2>/dev/null; then
   exit
 fi
 mkdir -p "$STATE" "$PROFILE"
+chmod 700 "$PROFILE"
+if [[ -f "$STATE/tv-session.log" && $(stat -c%s "$STATE/tv-session.log") -gt 1048576 ]]; then
+  mv -f "$STATE/tv-session.log" "$STATE/tv-session.log.1"
+fi
 exec >>"$STATE/tv-session.log" 2>&1
-printf "\n=== Sesion TV 0.3.3: %s ===\n" "$(date -Is)"
+printf "\n=== Sesion TV 1.0.0: %s ===\n" "$(date -Is)"
 [ -s "$APP/index.html" ] && [ -s "$BIN/reytv-server.py" ] || { echo "Falta la instalación de ReyTV."; exit 1; }
 browser=''
 for name in google-chrome-stable google-chrome chromium chromium-browser; do
@@ -32,7 +40,6 @@ done
 browser_options=()
 if [ -f "$KEYRING_PREF" ]; then
   browser_options+=(--password-store=basic)
-  chmod 700 "$PROFILE"
   echo "Modo TV sin llavero: almacenamiento local de credenciales con protección reducida."
 fi
 export REYTV_TV_PID=$$
@@ -40,9 +47,43 @@ export XDG_CURRENT_DESKTOP=ReyTV
 export XDG_SESSION_DESKTOP=reytv-tv
 # Exponer el DISPLAY a los servicios de usuario, sin iniciar LXQt.
 dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP 2>/dev/null || true
-xsetroot -solid '#080a12' || true
+xsetroot -solid '#091620' || true
+# Ventana sin foco detrás de Chrome. Tk es opcional y nunca bloquea el inicio.
+splash() {
+  python3 - "$1" <<'PYTHON' &
+import sys
+try:
+    import tkinter as tk
+    root = tk.Tk()
+except (ImportError, RuntimeError):
+    sys.exit(0)
+root.overrideredirect(True)
+w,h = root.winfo_screenwidth(), root.winfo_screenheight()
+root.geometry(f"{w}x{h}+0+0")
+c = tk.Canvas(root, bg="#091620", highlightthickness=0)
+c.pack(fill="both", expand=True)
+def shape(points, color):
+    c.create_polygon([(w/2+(x-24)*h/230,h*.41+(y-20)*h/230) for x,y in points],fill=color)
+shape([(2,3),(15,13),(24,1),(33,13),(46,3),(40,35),(8,35)],"#76efda")
+shape([(19,15),(19,30),(32,22)],"#091620")
+c.create_text(w/2,h*.57,text="ReyTV",font=("Sans",-int(h*.075),"bold"),fill="white")
+c.create_text(w/2,h*.68,text=sys.argv[1],font=("Sans",-int(h*.026)),fill="#a6c6cf")
+root.after(40, root.lower)
+root.after(12000, root.destroy)
+root.mainloop()
+PYTHON
+  splash_pid=$!
+}
+splash 'Iniciando…'
 xset s off -dpms || true
-openbox --config-file /usr/local/share/reytv-tv/openbox.xml &
+wm_config=/usr/local/share/reytv-tv/openbox.xml
+# Incorpora el atajo incluso en instalaciones con el XML de 0.5.
+runtime_config=$(mktemp "$STATE/openbox.XXXXXXXX")
+if grep -q '<keyboard>' "$wm_config" && sed '/<keyboard>/a\    <keybind key="F9"><action name="Execute"><command>/usr/local/bin/reytv-tv-session --control</command></action></keybind>' "$wm_config" > "$runtime_config"; then
+  wm_config=$runtime_config
+fi
+export REYTV_CONTROL=1
+openbox --config-file "$wm_config" &
 wm=$!
 unclutter -idle 1 -root -noevents &
 cursor=$!
@@ -50,6 +91,7 @@ server=''
 child=''
 want_home=0
 want_desktop=0
+control=0
 terminate_child() {
   if [ -n "$child" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
 }
@@ -66,6 +108,8 @@ wait_child_shutdown() {
   child=""
 }
 cleanup() {
+  rm -f -- "$runtime_config"
+  kill "$splash_pid" 2>/dev/null || true
   terminate_child
   wait_child_shutdown
   for pid in "$server" "$cursor" "$wm"; do
@@ -73,7 +117,8 @@ cleanup() {
   done
 }
 trap cleanup EXIT
-trap 'want_home=1; terminate_child' USR1
+trap 'control=0; want_home=1; terminate_child' USR1
+trap 'control=1; want_home=1; terminate_child' RTMIN
 trap 'want_desktop=1; terminate_child' USR2
 trap 'exit 0' TERM INT HUP
 # Un único backend local; nunca exponerlo en la red.
@@ -101,9 +146,11 @@ while [ "$want_desktop" = 0 ] && kill -0 "$wm" 2>/dev/null; do
     done
     [ "$ready" = 1 ] || exit 1
   fi
+  target=$URL
+  if [ "$control" = 1 ]; then target="$URL#control"; control=0; fi
   started=$(date +%s)
   # Conserva el perfil existente y la misma clave de cifrado. No cambia sandbox ni TLS.
-  setsid "$browser" --user-data-dir="$PROFILE" --kiosk --no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-scrollbars --disable-notifications --disable-features=Translate --lang=es --ozone-platform=x11 "${browser_options[@]}" "$URL" &
+  setsid "$browser" --user-data-dir="$PROFILE" --kiosk --no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-scrollbars --disable-notifications --disable-features=Translate --lang=es --ozone-platform=x11 "${browser_options[@]}" "$target" &
   child=$!
   wait "$child" || true
   # wait puede interrumpirse por USR1; dar tiempo a guardar cookies.
@@ -113,6 +160,8 @@ while [ "$want_desktop" = 0 ] && kill -0 "$wm" 2>/dev/null; do
   now=$(date +%s)
   if [ "$want_home" = 0 ] && [ "$((now-started))" -lt 4 ]; then
     failures=$((failures+1))
+    kill "$splash_pid" 2>/dev/null || true
+    splash 'Recuperando la sesión…'
   else
     failures=0
   fi
@@ -127,8 +176,8 @@ if [ "$want_desktop" = 1 ]; then
   for pid in "$server" "$cursor" "$wm"; do
     if [ -n "$pid" ]; then wait "$pid" 2>/dev/null || true; fi
   done
-  trap - EXIT USR1 USR2 TERM INT HUP
-  unset REYTV_TV_PID
+  trap - EXIT RTMIN USR1 USR2 TERM INT HUP
+  unset REYTV_TV_PID REYTV_CONTROL
   export XDG_CURRENT_DESKTOP=LXQt
   export XDG_SESSION_DESKTOP=lxqt
   export DESKTOP_SESSION=lxqt

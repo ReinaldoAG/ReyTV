@@ -21,7 +21,7 @@ session_dst="/usr/local/bin/reytv-tv-session"
 if [[ -x "$session_dst" ]] && ! cmp -s "$session_src" "$session_dst"; then
   bash -n "$session_src"
   echo
-  echo 'Ajustes del motor de Chrome: ocultar scrollbars y cerrar con seguridad.'
+  echo 'Sesión Living Room con arranque gráfico y acceso F9.'
   echo 'Es necesario actualizar una vez el lanzador del modo TV.'
   echo 'Se solicitará la contraseña local de administrador (sudo).'
   if ! command -v sudo >/dev/null; then
@@ -34,8 +34,8 @@ if [[ -x "$session_dst" ]] && ! cmp -s "$session_src" "$session_dst"; then
   fi
   state="${XDG_STATE_HOME:-$HOME/.local/state}/reytv"
   mkdir -p "$state"
-  if [[ ! -f "$state/tv-session.before-051" ]]; then
-    cp -p -- "$session_dst" "$state/tv-session.before-051"
+  if [[ ! -f "$state/tv-session.before-100" ]]; then
+    cp -p -- "$session_dst" "$state/tv-session.before-100"
   fi
   sudo install -m 0755 -- "$session_src" "$session_dst"
   cmp -s "$session_src" "$session_dst" || {

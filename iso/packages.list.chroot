@@ -21,6 +21,8 @@ pipewire-audio
 wireplumber
 alsa-utils
 python3
+python3-tk
+pulseaudio-utils
 git
 openssh-client
 curl

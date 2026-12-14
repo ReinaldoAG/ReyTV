@@ -42,7 +42,8 @@ class NativeTests(unittest.TestCase):
         with patch.object(mod, "_wifi_iface", return_value=("wlan0", "connected", "Home")), \
              patch.object(mod, "_run", return_value="ok") as run:
             self.assertEqual(mod.act("wifi_connect", {"ssid": "Home", "password": "MySecretPwd"})["ok"], True)
-            self.assertIn("MySecretPwd", run.call_args.args[0])
+            self.assertNotIn("MySecretPwd", run.call_args.args[0])
+            self.assertEqual(run.call_args.kwargs["stdin"], "MySecretPwd\n")
         with patch.object(mod, "_wifi_iface", return_value=("wlan0", "connected", "Home")), \
              patch.object(mod, "_run", side_effect=mod.NativeError("No autorizado")):
             with self.assertRaises(mod.NativeError):

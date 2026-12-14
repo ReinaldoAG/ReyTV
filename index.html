@@ -341,6 +341,12 @@
       @keyframes arrive{from{opacity:.4;transform:translateY(6px)}}
     }
     @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+    @media(min-width:950px){
+      body.tv-mode.safe-area .shell{padding:6vh 7vw}
+      .tv-mode.safe-area .settings-category small{display:none}
+    }
+    #power-actions{display:flex;gap:1vw;flex-wrap:wrap;margin-bottom:1em}
+    #power-actions[hidden]{display:none}
   </style>
 </head>
 <body>
@@ -393,6 +399,7 @@
     const TV_MODE = new URLSearchParams(location.search).get('tv') === '1';
     document.body.classList.toggle('tv-mode', TV_MODE);
     const STORAGE_KEY = 'reytv-v1';
+    try{document.body.classList.toggle('safe-area',localStorage.getItem('reytv-safe-area')==='on');}catch{}
     let settingsCategory='wifi';
     let lightEffects=true;try{lightEffects=localStorage.getItem('reytv-light-effects')!=='off';}catch{}
     document.body.classList.toggle('light-effects',lightEffects);
@@ -493,8 +500,8 @@
       $('settings')?.remove();
       if(page==='ajustes'){
         const panel=document.createElement('div');panel.id='settings';panel.className='settings-panel tv-settings';
-        const categories=[['wifi','Red e Internet','Wi-Fi y conexiones'],['bluetooth','Bluetooth','Dispositivos inalámbricos'],['sound','Sonido','Volumen del equipo'],['updates','Actualizaciones','Software de ReyTV'],['performance','Rendimiento','Recursos y vídeo'],['help','Ayuda y controles','Atajos y mantenimiento']];
-        panel.innerHTML='<aside class="settings-rail" aria-label="Categorías de ajustes"><p class="settings-kicker">DISPOSITIVO</p><div class="settings-categories"></div><div class="settings-rail-footer"><span>ReyTV</span><small>VERSIÓN 1.0.0</small></div></aside><div class="settings-stage"><div id="settings-native-slot"></div><section data-settings-pane="updates" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('updates')+'</div><div><p class="settings-kicker">SOFTWARE</p><h2>Actualizaciones</h2><p>Tu ReyTV, siempre al día.</p></div></div><div class="update-box"><div class="update-version"><span>Versión de ReyTV</span><strong id="settings-version">1.0.0</strong></div><p id="update-message" class="update-message" role="status" aria-live="polite">Comprobando el actualizador...</p><div class="update-actions"><button class="primary" id="check-update" type="button" disabled>Buscar actualizaciones</button><button class="secondary" id="apply-update" type="button" disabled>Actualizar ahora</button><button class="secondary" id="undo-update" type="button" disabled>Volver a la versión anterior</button></div><p id="update-bootstrap" class="update-message" hidden></p></div><p class="settings-footnote">Conserva favoritos y aplicaciones. Debian y el firmware se actualizan por separado.</p></section><section data-settings-pane="performance" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('performance')+'</div><div><p class="settings-kicker">SISTEMA</p><h2>Rendimiento</h2><p>Recursos de tu equipo · diagnóstico puntual</p></div></div><div class="perf-metrics">'+[['cpu','Procesador'],['ram','Memoria'],['disk','Almacenamiento']].map(([id,name])=>'<div class="perf-metric"><span>'+name+'</span><strong id="perf-'+id+'">—</strong><div class="perf-track"><div id="perf-'+id+'-bar"></div></div><small id="perf-'+id+'-detail"></small></div>').join('')+'</div><div class="perf-details"><div><span>Navegador TV</span><strong id="perf-browser">—</strong></div><div><span>GPU / VA-API</span><strong id="perf-video">—</strong></div><div><span>H.264 por hardware</span><strong id="perf-h264">—</strong></div><div><span>ZRAM</span><strong id="perf-zram">—</strong></div><div><span>Perfil de Chrome</span><strong id="perf-session">—</strong></div></div><p id="perf-note" class="settings-footnote" role="status">La prueba del controlador no confirma que Netflix lo esté usando.</p><div class="native-actions"><button type="button" id="perf-refresh">Medir nuevamente</button><button type="button" id="perf-effects" aria-pressed="true">Efectos ligeros: Sí</button></div></section><section data-settings-pane="help" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('help')+'</div><div><p class="settings-kicker">ASISTENCIA</p><h2>Ayuda y controles</h2><p>Todo lo necesario para moverte por ReyTV.</p></div></div><div class="settings-keylist"><div><b>Flechas</b><span>Navegar</span></div><div><b>Enter</b><span>Seleccionar</span></div><div><b>Esc</b><span>Volver</span></div><div><b>F8</b><span>Inicio desde una aplicación</span></div><div><b>F2</b><span>Marcar favorito</span></div><div><b>Ctrl + Alt + Esc</b><span>Escritorio de mantenimiento</span></div><div><b>Ctrl + Alt + M</b><span>Terminal de mantenimiento</span></div></div><div class="pointer-pref"><div><strong>Desplazamiento por puntero</strong><small>Solo en listas largas, fuera de la zona central.</small></div><button type="button" id="pointer-scroll-toggle" class="secondary" aria-pressed="true">Activado</button></div><button type="button" class="secondary" id="settings-help">Ver ayuda del teclado</button></section></div>';
+        const categories=[['wifi','Red e Internet','Wi-Fi y conexiones'],['bluetooth','Bluetooth','Dispositivos inalámbricos'],['sound','Sonido','Volumen del equipo'],['updates','Actualizaciones','Software de ReyTV'],['performance','Rendimiento','Recursos y vídeo'],['help','Sistema y ayuda','Pantalla y energía']];
+        panel.innerHTML='<aside class="settings-rail" aria-label="Categorías de ajustes"><p class="settings-kicker">DISPOSITIVO</p><div class="settings-categories"></div><div class="settings-rail-footer"><span>ReyTV</span><small>VERSIÓN 1.0.0</small></div></aside><div class="settings-stage"><div id="settings-native-slot"></div><section data-settings-pane="updates" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('updates')+'</div><div><p class="settings-kicker">SOFTWARE</p><h2>Actualizaciones</h2><p>Tu ReyTV, siempre al día.</p></div></div><div class="update-box"><div class="update-version"><span>Versión de ReyTV</span><strong id="settings-version">1.0.0</strong></div><p id="update-message" class="update-message" role="status" aria-live="polite">Comprobando el actualizador...</p><div class="update-actions"><button class="primary" id="check-update" type="button" disabled>Buscar actualizaciones</button><button class="secondary" id="apply-update" type="button" disabled>Actualizar ahora</button><button class="secondary" id="undo-update" type="button" disabled>Volver a la versión anterior</button></div><p id="update-bootstrap" class="update-message" hidden></p></div><p class="settings-footnote">Conserva favoritos y aplicaciones. Debian y el firmware se actualizan por separado.</p></section><section data-settings-pane="performance" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('performance')+'</div><div><p class="settings-kicker">SISTEMA</p><h2>Rendimiento</h2><p>Recursos de tu equipo · diagnóstico puntual</p></div></div><div class="perf-metrics">'+[['cpu','Procesador'],['ram','Memoria'],['disk','Almacenamiento']].map(([id,name])=>'<div class="perf-metric"><span>'+name+'</span><strong id="perf-'+id+'">—</strong><div class="perf-track"><div id="perf-'+id+'-bar"></div></div><small id="perf-'+id+'-detail"></small></div>').join('')+'</div><div class="perf-details"><div><span>Navegador TV</span><strong id="perf-browser">—</strong></div><div><span>GPU / VA-API</span><strong id="perf-video">—</strong></div><div><span>H.264 por hardware</span><strong id="perf-h264">—</strong></div><div><span>ZRAM</span><strong id="perf-zram">—</strong></div><div><span>Perfil de Chrome</span><strong id="perf-session">—</strong></div></div><p id="perf-note" class="settings-footnote" role="status">La prueba del controlador no confirma que Netflix lo esté usando.</p><div class="native-actions"><button type="button" id="perf-refresh">Medir nuevamente</button><button type="button" id="perf-effects" aria-pressed="true">Efectos ligeros: Sí</button></div></section><section data-settings-pane="help" class="settings-detail" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('help')+'</div><div><p class="settings-kicker">ASISTENCIA</p><h2>Ayuda y controles</h2><p>Pantalla y mantenimiento</p></div></div><div id="power-actions" hidden><button class="secondary" data-power="reboot">Reiniciar</button><button class="secondary" data-power="poweroff">Apagar</button></div><div class="pointer-pref"><strong id="resolution"></strong><button class="secondary" id="safe-area"></button></div><div class="settings-keylist"><div><b>Flechas</b><span>Navegar</span></div><div><b>Enter</b><span>Seleccionar</span></div><div><b>Esc</b><span>Volver</span></div><div><b>F8</b><span>Inicio desde una aplicación</span></div><div><b>F2</b><span>Marcar favorito</span></div><div><b>Ctrl + Alt + Esc</b><span>Escritorio de mantenimiento</span></div><div><b>Ctrl + Alt + M</b><span>Terminal de mantenimiento</span></div></div><div class="pointer-pref"><div><strong>Desplazamiento por puntero</strong><small>Solo en listas largas, fuera de la zona central.</small></div><button type="button" id="pointer-scroll-toggle" class="secondary" aria-pressed="true">Activado</button></div><button type="button" class="secondary" id="settings-help">Ver ayuda del teclado</button></section></div>';
         const rail=panel.querySelector('.settings-categories');
         for(const [id,label,desc] of categories){
           const item=document.createElement('button');item.type='button';item.className='settings-category';item.dataset.settingsCategory=id;
@@ -505,6 +512,19 @@
         const loadNative=setupNativeSettings($('settings-native-slot'));
         const loadPerf=setupPerformance();
         setupUpdates();
+        $('resolution').textContent='Pantalla · '+innerWidth+' × '+innerHeight;
+        const margin=$('safe-area');
+        function paintMargin(){
+          const on=document.body.classList.contains('safe-area');
+          margin.textContent=on?'Márgenes amplios':'Márgenes normales';
+          margin.setAttribute('aria-pressed',String(on));
+        }
+        paintMargin();
+        margin.onclick=()=>{
+          const on=document.body.classList.toggle('safe-area');
+          try{localStorage.setItem('reytv-safe-area',on?'on':'off');}catch{}
+          paintMargin();
+        };
         const pointerToggle=$('pointer-scroll-toggle');
         function paintPointerToggle(){pointerToggle.textContent=autoScrollEnabled?'Activado':'Desactivado';pointerToggle.setAttribute('aria-pressed',String(autoScrollEnabled));}
         paintPointerToggle();pointerToggle.onclick=()=>{autoScrollEnabled=!autoScrollEnabled;stopPointerScroll();try{localStorage.setItem('reytv-pointer-scroll',autoScrollEnabled?'on':'off');}catch{}paintPointerToggle();};
@@ -514,7 +534,7 @@
           rail.querySelectorAll('button').forEach(button=>{const active=button.dataset.settingsCategory===id;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');});
           const isNative=['wifi','bluetooth','sound'].includes(id);
           $('settings-native-slot').hidden=!isNative;
-          if(isNative)loadNative();
+          if(isNative||id==='help')loadNative();
           if(id==='performance')loadPerf();
           panel.querySelectorAll('[data-native-panel]').forEach(el=>{el.hidden=el.dataset.nativePanel!==id;});
           panel.querySelectorAll('[data-settings-pane]').forEach(el=>{el.hidden=el.dataset.settingsPane!==id;});
@@ -540,7 +560,7 @@
       root.innerHTML='<p class="native-notice" id="native-notice" role="status">Leyendo dispositivos...</p>'+
       '<section class="native-panel" data-native-panel="wifi"><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('wifi')+'</div><div><p class="settings-kicker">CONECTIVIDAD</p><h2>Red e Internet</h2><p>Conecta tu ReyTV a una red Wi-Fi.</p></div></div><div class="native-actions"><button type="button" id="native-wifi-toggle">Wi-Fi</button><button type="button" id="native-wifi-scan">Buscar redes</button><button type="button" id="native-wifi-disconnect">Desconectar</button></div><p id="native-wifi-info"></p><p id="native-wifi-details"></p><h3 class="settings-list-title">Redes disponibles</h3><div class="native-list" id="native-wifi-networks"></div></section>'+
       '<section class="native-panel" data-native-panel="bluetooth" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('bluetooth')+'</div><div><p class="settings-kicker">DISPOSITIVOS</p><h2>Bluetooth</h2><p>Busca y conecta accesorios inalámbricos.</p></div></div><div class="native-actions"><button type="button" id="native-bt-toggle">Bluetooth</button><button type="button" id="native-bt-scan">Buscar dispositivos</button></div><p id="native-bt-info"></p><h3 class="settings-list-title">Dispositivos encontrados</h3><div class="native-list" id="native-bt-devices"></div><p>El emparejamiento sin PIN funciona con dispositivos compatibles. Otros dispositivos requerirán una mejora posterior.</p></section>'+
-      '<section class="native-panel" data-native-panel="sound" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('sound')+'</div><div><p class="settings-kicker">AUDIO</p><h2>Sonido</h2><p>Ajusta el volumen del equipo.</p></div></div><p class="native-volume" id="native-sound-info">Volumen: —</p><div class="native-actions"><button type="button" id="native-volume-down">− 10%</button><button type="button" id="native-volume-up">+ 10%</button><button type="button" id="native-mute">Silenciar</button></div></section>';
+      '<section class="native-panel" data-native-panel="sound" hidden><div class="settings-heading"><div class="settings-feature-icon">'+settingIcon('sound')+'</div><div><p class="settings-kicker">AUDIO</p><h2>Sonido</h2><p>Ajusta el volumen del equipo.</p></div></div><p class="native-volume" id="native-sound-info">Volumen: —</p><div class="native-actions"><button type="button" id="native-volume-down">− 10%</button><button type="button" id="native-volume-up">+ 10%</button><button type="button" id="native-mute">Silenciar</button></div><div class="native-list" id="outputs"></div></section>';
       panel.prepend(root);
       let token='',data=null,busy=false;
       root.querySelectorAll('.native-actions button').forEach(button=>button.disabled=true);
@@ -586,6 +606,12 @@
           createRow(devices,dev.name,dev.address+(dev.paired?' · Vinculado':' · Sin vincular'),verb,()=>send(operation,{address:dev.address}));
         }
         if(!devices.childElementCount&&!bt.error)text('native-bt-info',bt.enabled?'No hay dispositivos. Ponlos en modo visible y pulsa Buscar dispositivos.':'Bluetooth apagado');
+        const outputs=local('outputs');
+        outputs.replaceChildren();
+        for(const sink of sound.outputs||[]){
+          createRow(outputs,sink.label,'Salida predeterminada',sink.active?'En uso':'Elegir',()=>send('sound_output',{id:sink.id}));
+          outputs.lastChild.disabled=sink.active;
+        }
         control('native-volume-down',sound.available);
         control('native-volume-up',sound.available);
         control('native-mute',sound.available);
@@ -639,7 +665,26 @@
         if(initialLoading||loaded)return;initialLoading=true;
         try{
           const auth=await fetch('/api/status',{cache:'no-store'}).then(r=>r.json());
-          token=auth.token||'';await readState();
+          token=auth.token||'';
+          const power=panel.closest('#settings')?.querySelector('#power-actions');
+          if(power&&TV_MODE&&auth.power&&token){
+            power.hidden=false;
+            power.querySelectorAll('button').forEach(button=>button.onclick=()=>{
+              focusBeforeModal=button;modalType='power';
+              $('modal-content').innerHTML='<h2 id="modal-title">¿'+button.textContent+' ReyTV?</h2><p>Se cerrarán todas las aplicaciones del equipo.</p><div class="dialog-actions"><button class="secondary" data-close>Cancelar</button><button class="primary" id="confirm-power">'+button.textContent+'</button></div>';
+              $('modal').classList.remove('hidden');
+              $('modal').addEventListener('click',overlayClick);
+              const cancel=$('modal').querySelector('[data-close]');
+              cancel.onclick=closeModal;cancel.focus();
+              $('confirm-power').onclick=async()=>{
+                closeModal();
+                notify('Enviando solicitud…');
+                try{await post('/api/native/action',{operation:'power',params:{action:button.dataset.power,confirmed:true}});}
+                catch{notify('No se pudo completar la acción. Revisa los permisos de la sesión.');}
+              };
+            });
+          }
+          await readState();
           loaded=true;note('');
         }catch(error){note('Controles nativos todavía no activados: '+(error.message||'servicio no disponible'));}
         finally{initialLoading=false;}
@@ -924,6 +969,7 @@
       stopPointerScroll();scrollPausedUntil=performance.now()+350;
       if(keyboardKey(event))return;
       const inputMode=isTextEntry(document.activeElement);
+      if(TV_MODE&&event.key==='F9'&&!modalType&&!inputMode){event.preventDefault();goPage('ajustes');return;}
       if(TV_MODE&&event.key==='F2'&&!modalType&&!inputMode){event.preventDefault();document.activeElement?.closest('.app-wrap')?.querySelector('.fav-btn')?.click();return;}
       if(['Escape','BrowserBack','GoBack'].includes(event.key)){
         if(inputMode&&!modalType){document.activeElement.blur();return;}
