@@ -2,8 +2,9 @@ name: Validar ajustes nativos ReyTV
 
 on:
   push:
-    branches: [main, feature/native-settings-0-4, feature/gui-installer-and-full-updater, feature/network-update-042, feature/tv-settings-043, feature/tv-experience-044, feature/back-navigation-045, feature/external-keyboard-046, feature/performance-050, feature/tv-polish-session-051]
+    branches: [main, feat/living-room-1.0, feature/native-settings-0-4, feature/gui-installer-and-full-updater, feature/network-update-042, feature/tv-settings-043, feature/tv-experience-044, feature/back-navigation-045, feature/external-keyboard-046, feature/performance-050, feature/tv-polish-session-051]
     paths:
+      - "experience/**"
       - 'linux/reytv-server.py'
       - 'linux/reytv-native.py'
       - 'linux/reytv-install-tv.sh'
@@ -26,7 +27,10 @@ jobs:
       - name: Comprobar sintaxis Python y scripts
         run: |
           python3 -m py_compile linux/reytv-server.py linux/reytv-native.py
-          bash -n linux/reytv-tv-session linux/reytv-install-tv.sh linux/reytv-enable-updates.sh linux/reytv-update linux/reytv-rollback linux/reytv-gui-setup.sh
+          bash tests/iso-smoke.sh
+          bash tests/update-smoke.sh
+          python3 tests/update-server-smoke.py
+          for file in linux/reytv-tv-session linux/reytv-install-tv.sh linux/reytv-enable-updates.sh linux/reytv-update linux/reytv-rollback linux/reytv-gui-setup.sh; do bash -n "$file"; done
       - name: Pruebas de seguridad y parámetros
         run: python3 -m unittest discover -s tests -p 'test_native*.py' -v
       - name: Diagnóstico de rendimiento
