@@ -12,7 +12,10 @@ PROFILE="$CONF/reytv/chrome-profile"
 KEYRING_PREF="$CONF/reytv/tv-password-store-basic"
 URL='http://127.0.0.1:18763/index.html?tv=1'
 if [ "${1:-}" = "--control" ]; then
-  if [[ "$REYTV_CONTROL" == 1 && "$REYTV_TV_PID" =~ ^[1-9][0-9]+$ ]]; then kill -RTMIN "$REYTV_TV_PID"; fi
+  if [[ "$REYTV_CONTROL" == 1 && "$REYTV_TV_PID" =~ ^[1-9][0-9]+$ ]]; then
+    (umask 077; touch "$STATE/control.$REYTV_TV_PID")
+    kill -USR1 "$REYTV_TV_PID"
+  fi
   exit
 fi
 if [ "${1:-}" = "--home" ] 2>/dev/null; then
@@ -82,7 +85,7 @@ splash 'Iniciando…'
 xset s off -dpms || true
 wm_config=/usr/local/share/reytv-tv/openbox.xml
 # Incorpora el atajo incluso en instalaciones con el XML de 0.5.
-runtime_config=$(mktemp "$STATE/openbox.XXXXXXXX")
+runtime_config=$(mktemp "$STATE/openbox.XXXXXXXX.xml")
 if grep -q '<keyboard>' "$wm_config" && sed '/<keyboard>/a\    <keybind key="F9"><action name="Execute"><command>/usr/local/bin/reytv-tv-session --control</command></action></keybind>' "$wm_config" > "$runtime_config"; then
   wm_config=$runtime_config
 fi
@@ -95,7 +98,8 @@ server=''
 child=''
 want_home=0
 want_desktop=0
-control=0
+control_request="$STATE/control.$$"
+rm -f -- "$control_request"
 terminate_child() {
   if [ -n "$child" ]; then kill -TERM -- "-$child" 2>/dev/null || true; fi
 }
@@ -112,7 +116,7 @@ wait_child_shutdown() {
   child=""
 }
 cleanup() {
-  rm -f -- "$runtime_config"
+  rm -f -- "$runtime_config" "$control_request"
   kill "$splash_pid" 2>/dev/null || true
   terminate_child
   wait_child_shutdown
@@ -121,8 +125,7 @@ cleanup() {
   done
 }
 trap cleanup EXIT
-trap 'control=0; want_home=1; terminate_child' USR1
-trap 'control=1; want_home=1; terminate_child' RTMIN
+trap 'want_home=1; terminate_child' USR1
 trap 'want_desktop=1; terminate_child' USR2
 trap 'exit 0' TERM INT HUP
 # Un único backend local; nunca exponerlo en la red.
@@ -151,7 +154,7 @@ while [ "$want_desktop" = 0 ] && kill -0 "$wm" 2>/dev/null; do
     [ "$ready" = 1 ] || exit 1
   fi
   target=$URL
-  if [ "$control" = 1 ]; then target="$URL#control"; control=0; fi
+  if [[ -f "$control_request" ]]; then target="$URL#control"; rm -f -- "$control_request"; fi
   started=$(date +%s)
   # Conserva el perfil existente y la misma clave de cifrado. No cambia sandbox ni TLS.
   setsid "$browser" --user-data-dir="$PROFILE" --kiosk --no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-scrollbars --disable-notifications --disable-features=Translate --lang=es --ozone-platform=x11 "${browser_options[@]}" "$target" &
@@ -180,7 +183,7 @@ if [ "$want_desktop" = 1 ]; then
   for pid in "$server" "$cursor" "$wm"; do
     if [ -n "$pid" ]; then wait "$pid" 2>/dev/null || true; fi
   done
-  trap - EXIT RTMIN USR1 USR2 TERM INT HUP
+  trap - EXIT USR1 USR2 TERM INT HUP
   unset REYTV_TV_PID REYTV_CONTROL
   export XDG_CURRENT_DESKTOP=LXQt
   export XDG_SESSION_DESKTOP=lxqt

@@ -15,10 +15,12 @@ cat > "$HOME/.local/bin/google-chrome-stable" <<'BROWSER'
 echo "${!#}" >> "$HOME/launches"
 exec xmessage -center -timeout 60 -title "ReyTV fixture" "Chrome simulado"
 BROWSER
+sed -i '2i echo "session pid=$$ target=${REYTV_TV_PID:-none} command=${1:-start} controls=${REYTV_CONTROL:-none}" >> "$HOME/trace"' "$temp/session"
 chmod +x "$temp/session" "$HOME/.local/bin/google-chrome-stable"
 "$temp/session" &
 pid=$!
 cleanup(){
+  cat "$temp/trace" || true
   cat "$temp/launches" || true
   grep F9 "$temp"/state/reytv/openbox.* || true
   kill "$pid" 2>/dev/null || true
@@ -44,6 +46,7 @@ for i in {1..50}; do
 done
 xdotool windowactivate --sync "$window"
 xdotool getactivewindow getwindowname
+sleep .4
 xdotool key F9
 check 2 '#control'
 kill -USR1 "$pid"
