@@ -49,24 +49,34 @@ done
 for j in "${!NAMES[@]}"; do
   git -C "$CLONE" show "$SHA:${PATHS[$j]}" > "$TEMP/${NAMES[$j]}"
 done
+for j in "${!NAMES[@]}"; do
+  expected=$(git -C "$CLONE" rev-parse "$SHA:${PATHS[$j]}")
+  [[ "$expected" == "$(git hash-object "$TEMP/${NAMES[$j]}")" ]] || exit 1
+done
 SIZE="$(wc -c < "$TEMP/index.html")"
 [[ "$SIZE" -ge 3000 && "$SIZE" -le 300000 ]] || exit 1
 grep -Fq '<title>ReyTV' "$TEMP/index.html" && grep -Fq '</html>' "$TEMP/index.html" || exit 1
 python3 -m py_compile "$TEMP/reytv-server.py" "$TEMP/reytv-native.py"
 for script in reytv-update reytv-rollback; do bash -n "$TEMP/$script"; done
 python3 -I - "$TEMP" <<'PYTEST'
-import json, pathlib, runpy, sys
+import http.client, json, pathlib, runpy, sys, threading
 stage = pathlib.Path(sys.argv[1])
 for name, entry in (("reytv-server.py", "main"), ("reytv-native.py", "act")):
     if not callable(runpy.run_path(str(stage/name)).get(entry)):
         sys.exit("Servicio incompleto")
+module = runpy.run_path(str(stage/"reytv-server.py"))
+with module["ReyTVServer"](("127.0.0.1",0),stage,stage,stage) as probe:
+    threading.Thread(target=probe.handle_request, daemon=True).start()
+    client = http.client.HTTPConnection("127.0.0.1", probe.server_port, timeout=4)
+    client.request("GET","/api/status")
+    reply = client.getresponse()
+    data = json.load(reply)
+    if reply.status != 200 or not data.get("ready") or not data.get("token") or data.get("version")=="desconocida":
+        sys.exit("El servidor de prueba no responde correctamente")
+    client.close()
 manifest = json.loads((stage/"manifest.json").read_text())
 if manifest.get("manifest_version") != 3:
     sys.exit("Extensión incompatible")
 PYTEST
-for j in "${!NAMES[@]}"; do
-  expected=$(git -C "$CLONE" rev-parse "$SHA:${PATHS[$j]}")
-  [[ "$expected" == "$(git hash-object "$TEMP/${NAMES[$j]}")" ]] || exit 1
-done
 bash "$TEMP/reytv-rollback" --install-locked "$TEMP" "$SHA"
 echo "ReyTV y servicios actualizados a ${SHA:0:12}. Debian se mantiene separado."

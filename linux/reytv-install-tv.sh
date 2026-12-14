@@ -86,6 +86,9 @@ if ! cmp -s "$src/index.html" "$app/index.html"; then
   install -m 0644 "$src/index.html" "$localhtml"
   mv -f "$localhtml" "$app/index.html"
 fi
+install -d -m 0700 "$app/experience"
+install -m 0644 "$src"/experience/{*.js,manifest.json} "$app/experience/"
+install -m 0755 "$src"/linux/reytv-{update,rollback} "$HOME/.local/bin/"
 printf '%s\n' "$revision" > "$state/current.sha"
 # El escritorio LXQt de mantenimiento no debe lanzar otra vez ReyTV.
 autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"

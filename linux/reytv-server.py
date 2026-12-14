@@ -218,7 +218,7 @@ class ReyTVHandler(BaseHTTPRequestHandler):
                     body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
                     native = self._native()
                     if path == "/api/native/scan":
-                        target = body.get("target")
+                        target = body.get("target") if type(body) is dict else None
                         if type(body) is not dict or set(body) != {"target"} or target not in ("wifi", "bluetooth"):
                             raise ValueError("Tipo de escaneo incorrecto.")
                         response = native.wifi_status(True) if target == "wifi" else native.bluetooth_status(True)
@@ -247,7 +247,10 @@ class ReyTVHandler(BaseHTTPRequestHandler):
                 if not re.fullmatch(r"[0-9a-f]{40}", remote):
                     self._send(502, {"error": "Respuesta inesperada de GitHub"})
                     return
-                self._send(200, {"available": remote != self._current_sha(), "revision": remote,
+                blocked = self.server.state_dir / "blocked.sha"
+                reverted = blocked.exists() and blocked.read_text().strip() == remote
+                self._send(200, {"available": not reverted and remote != self._current_sha(),
+                                 "reverted": reverted, "revision": remote,
                                  "installed": self._current_sha(), "full_update": True})
                 return
             name = "reytv-update" if path == "/api/update" else "reytv-rollback"

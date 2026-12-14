@@ -13,12 +13,14 @@ sed -e "s|/usr/local/share/reytv-tv/openbox.xml|$root/linux/openbox-tv.xml|" \
 cat > "$HOME/.local/bin/google-chrome-stable" <<'BROWSER'
 #!/usr/bin/env bash
 echo "${!#}" >> "$HOME/launches"
-exec sleep 60
+exec xmessage -center -timeout 60 -title "ReyTV fixture" "Chrome simulado"
 BROWSER
 chmod +x "$temp/session" "$HOME/.local/bin/google-chrome-stable"
 "$temp/session" &
 pid=$!
 cleanup(){
+  cat "$temp/launches" || true
+  grep F9 "$temp"/state/reytv/openbox.* || true
   kill "$pid" 2>/dev/null || true
   wait "$pid" || true
   cat "$temp/state/reytv/tv-session.log" || true
@@ -36,7 +38,12 @@ check(){
   return 1
 }
 check 1 ''
-sleep 1
+for i in {1..50}; do
+  if window=$(xdotool search --onlyvisible --name "^ReyTV fixture$"); then break; fi
+  sleep .1
+done
+xdotool windowactivate --sync "$window"
+xdotool getactivewindow getwindowname
 xdotool key F9
 check 2 '#control'
 kill -USR1 "$pid"

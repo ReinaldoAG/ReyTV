@@ -55,8 +55,11 @@ splash() {
 import sys
 try:
     import tkinter as tk
+except ImportError:
+    sys.exit(0)
+try:
     root = tk.Tk()
-except (ImportError, RuntimeError):
+except (tk.TclError, RuntimeError):
     sys.exit(0)
 root.overrideredirect(True)
 w,h = root.winfo_screenwidth(), root.winfo_screenheight()

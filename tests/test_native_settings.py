@@ -49,6 +49,24 @@ class NativeTests(unittest.TestCase):
             with self.assertRaises(mod.NativeError):
                 mod.act("wifi_connect", {"ssid": "Home", "password": "MySecretPwd"})
 
+    def test_audio_outputs(self):
+        listing='[{"name":"alsa.hdmi","description":"TV"},{"name":"--bad"}]'
+        with patch.object(mod,"_run",side_effect=[listing,"alsa.hdmi\n",listing,"alsa.hdmi\n",""]) as run:
+            self.assertEqual(mod.audio_outputs(),[{"id":"alsa.hdmi","label":"TV","active":True}])
+            mod.act("sound_output",{"id":"alsa.hdmi"})
+            run.assert_called_with(["pactl","set-default-sink","alsa.hdmi"],5)
+        with patch.object(mod,"audio_outputs",return_value=[]), self.assertRaises(mod.NativeError):
+            mod.act("sound_output",{"id":"--bad"})
+
+    def test_power_requires_tv_confirmation(self):
+        with patch.object(mod,"_run") as run, patch.dict(mod.os.environ,{"REYTV_TV_PID":"120"}):
+            for action,confirmed in [("halt",True),("poweroff",1),("reboot",False)]:
+                with self.assertRaises(mod.NativeError):
+                    mod.act("power",{"action":action,"confirmed":confirmed})
+            run.assert_not_called()
+            mod.act("power",{"action":"reboot","confirmed":True})
+            run.assert_called_once_with(["systemctl","--no-ask-password","reboot"],10)
+
     def test_sound_bounds(self):
         with self.assertRaises(mod.NativeError):
             mod.act("sound_volume", {"percent": 200})

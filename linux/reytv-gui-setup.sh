@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instalador gráfico de arranque; ejecutado desde un acceso .desktop.
-# NO necesita sudo. Instala el actualizador completo y conserva favoritos.
+# Solo la sesión del sistema y complementos opcionales requieren autorización.
 set -euo pipefail
 [[ "$(id -u)" -ne 0 ]] || { echo 'Ejecuta desde tu usuario ReyTV, no como root.'; exit 1; }
 for cmd in git bash curl python3; do
@@ -11,7 +11,7 @@ echo 'Descargando los componentes oficiales...'
 temp="$(mktemp -d)"
 trap 'rm -rf -- "$temp"' EXIT
 git clone --quiet --depth 1 -b main https://github.com/ReinaldoAG/ReyTV.git "$temp/reytv"
-bash -n "$temp/reytv/linux/reytv-update" "$temp/reytv/linux/reytv-rollback"
+for script in reytv-update reytv-rollback; do bash -n "$temp/reytv/linux/$script"; done
 python3 -m py_compile "$temp/reytv/linux/reytv-server.py" "$temp/reytv/linux/reytv-native.py"
 bash "$temp/reytv/linux/reytv-update" --force
 # Este archivo es la única parte instalada con permisos de administrador.
@@ -37,7 +37,10 @@ if [[ -x "$session_dst" ]] && ! cmp -s "$session_src" "$session_dst"; then
   if [[ ! -f "$state/tv-session.before-100" ]]; then
     cp -p -- "$session_dst" "$state/tv-session.before-100"
   fi
-  sudo install -m 0755 -- "$session_src" "$session_dst"
+  staged=$(sudo mktemp /usr/local/bin/.reytv-session.XXXXXXXX)
+  sudo install -m 0755 -- "$session_src" "$staged"
+  cmp -s "$session_src" "$staged"
+  sudo mv -f -- "$staged" "$session_dst"
   cmp -s "$session_src" "$session_dst" || {
     echo 'No se pudo confirmar el lanzador TV instalado.' >&2
     exit 4
@@ -45,6 +48,15 @@ if [[ -x "$session_dst" ]] && ! cmp -s "$session_src" "$session_dst"; then
   echo 'Lanzador del modo TV actualizado correctamente.'
 fi
 echo
+optional=()
+python3 -c 'import tkinter' 2>/dev/null || optional+=(python3-tk)
+command -v pactl >/dev/null || optional+=(pulseaudio-utils)
+if (( ${#optional[@]} )); then
+  echo "Complementos para el inicio gráfico o la selección de audio: ${optional[*]}"
+  if read -r -p '¿Instalar los paquetes indicados con apt? [s/N] ' reply && [[ "$reply" =~ ^[sS]$ ]]; then
+    sudo apt-get install --no-install-recommends "${optional[@]}"
+  fi
+fi
 echo 'Listo. Reinicia el Chromebox para activar todos los componentes.'
 echo 'A partir de ahora: ReyTV > Ajustes > Actualizaciones > Actualizar ahora.'
 echo 'No se han borrado cookies, contraseñas, favoritos ni otros perfiles del navegador.'

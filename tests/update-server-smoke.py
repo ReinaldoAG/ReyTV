@@ -116,7 +116,8 @@ def main():
                 assert not post("/api/check", token)[1]["available"]
                 assert post("/api/rollback", token)[1]["ok"]
                 assert b"ReyTV \xc2\xb7 1.0.0" in get("/index.html")[1]
-                assert post("/api/check", token)[1]["available"]
+                info = post("/api/check", token)[1]
+                assert info["reverted"] and not info["available"]
             finally:
                 shutdown()
                 server.server_close()

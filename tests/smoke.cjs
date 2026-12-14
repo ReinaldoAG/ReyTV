@@ -16,7 +16,7 @@ const fs = require('node:fs');
 
   let browser;
   try {
-    browser = await chromium.launch({ headless: true, executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+    browser = await chromium.launch({ headless: true, executablePath: process.env.REYTV_TEST_BROWSER });
   } catch (error) {
     if (/Operation not permitted|ENOENT|no usable sandbox|socket\(\) failed/i.test(String(error))) {
       console.warn('Navegador no disponible en este entorno: se omiten las pruebas visuales.');
@@ -33,21 +33,24 @@ const fs = require('node:fs');
     await page.keyboard.press('ArrowDown');
     assert.notEqual(await page.evaluate(() => document.activeElement?.tagName), 'BODY');
     await page.keyboard.press('/');
-    assert.equal(await page.locator('#search').evaluate(el => document.activeElement === el), true);
-    await page.locator('#search').fill('prime');
+    await page.keyboard.type('prime');
+    await page.click('#keyboard-done');
     assert.equal(await page.locator('.app-card').count(), 1);
-    await page.locator('#search').fill('');
-    await page.getByRole('button', { name: 'Añadir servicio' }).click();
-    await page.locator('#custom-name').fill('Mi Cine');
-    await page.locator('#custom-url').fill('https://example.com/');
+    await page.click('#search-clear');
+    await page.click('#app-next');
+    await page.locator('.utility-card').click();
+    await page.keyboard.type('Mi Cine');
+    await page.click('#keyboard-done');
+    await page.keyboard.type('https://example.com/');
+    await page.click('#keyboard-done');
     await page.getByRole('button', { name: 'Guardar acceso' }).click();
-    assert.equal(await page.locator('.app-card').count(), 9);
+    await page.click('#app-next');
+    assert.equal(await page.locator('.app-card').innerText().then(t=>t.includes('Mi Cine')),true);
     await page.reload();
+    assert.equal(await page.locator('.app-card').count(), 5);
     await page.getByRole('button', { name: 'Aplicaciones' }).click();
-    assert.equal(await page.locator('.app-card').count(), 9);
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('#hero').isVisible(), true);
-    await page.screenshot({ path: path.resolve(__dirname, '../../reytv-screenshot.png'), fullPage: true });
+    assert.equal(await page.locator('[data-page=inicio]').getAttribute('aria-current'),'page');
     console.log('Todas las pruebas funcionales pasaron.');
   } finally {
     await browser.close();
