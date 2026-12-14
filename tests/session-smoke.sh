@@ -43,7 +43,11 @@ for i in {1..50}; do
   if window=$(xdotool search --onlyvisible --name "^ReyTV fixture$"); then break; fi
   sleep .1
 done
-xdotool windowactivate --sync "$window"
+for i in {1..100}; do
+  if xprop -root _NET_SUPPORTED | grep -q _NET_ACTIVE_WINDOW; then break; fi
+  sleep .1
+done
+timeout 5 xdotool windowactivate --sync "$window"
 xdotool getactivewindow getwindowname
 sleep 1
 xdotool key --clearmodifiers F9
