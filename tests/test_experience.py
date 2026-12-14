@@ -1,0 +1,53 @@
+"""Catálogos simulados sin cuentas, cookies ni conexiones a plataformas."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+from playwright.sync_api import sync_playwright
+
+EXT = Path(__file__).resolve().parents[1]/"experience"
+manifest = json.loads((EXT/"manifest.json").read_text())
+assert manifest["manifest_version"] == 3
+assert not manifest.get("permissions") and not manifest.get("host_permissions")
+cases = [
+    ("https://www.youtube.com/", 'ytd-rich-item-renderer', 'id="thumbnail" href="/watch?v='),
+    ("https://www.netflix.com/browse", 'div class="title-card"', 'href="/watch/'),
+    ("https://www.primevideo.com/", 'main', 'href="/detail/'),
+]
+installed = "--installed" in sys.argv
+with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
+    args = [f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"] if installed else []
+    context = p.chromium.launch_persistent_context(tmp, headless=True, args=args,
+                                                    channel="chromium" if installed else None)
+    for url,container,attrs in cases:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror",lambda e: errors.append(str(e)))
+        html = f'<style>a{{display:inline-block;width:200px;height:80px}}</style><{container}>'
+        html += ''.join(f'<a {attrs}{i}">{i}</a>' for i in range(2))
+        html += f'</{container.split()[0]}><input type=password>'
+        page.route("**/*",lambda r:r.fulfill(body=html,content_type="text/html"))
+        page.goto(url)
+        if not installed:
+            entry = next(e for e in manifest["content_scripts"] if e["matches"][0][:-1] in url)
+            for file in entry["js"]:
+                page.add_script_tag(path=str(EXT/file))
+        def press(key):
+            return page.evaluate("""key=>document.activeElement.dispatchEvent(
+                new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}))""",key)
+        assert press("ArrowRight")
+        assert not press("F6"), url
+        assert page.locator("[data-reytv-focus]").inner_text()=="0"
+        assert not press("ArrowRight")
+        assert page.locator("[data-reytv-focus]").inner_text()=="1"
+        assert not press("Escape")
+        assert not page.locator("[data-reytv-focus]").count()
+        page.locator("input").focus()
+        assert press("F6") and press("ArrowLeft")
+        page.locator("input").evaluate("e=>e.blur()")
+        page.evaluate("history.pushState({},'', '/login')")
+        assert press("F6") and not page.locator("[data-reytv-focus]").count()
+        assert not errors, errors
+        page.close()
+    context.close()
+print("Catálogos y exclusión de credenciales OK", "MV3" if installed else "scripts")
