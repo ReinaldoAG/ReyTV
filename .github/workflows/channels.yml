@@ -1,0 +1,40 @@
+name: ReyTV · migración y cambios de canal
+on:
+  push:
+    branches: [integration/channels-0.5.2]
+    paths: ['channels/**', 'linux/**', 'index.html', 'channel.json', 'tests/**', '.github/workflows/channels.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '64c5356cd025c091fe45af208b86b83d66540354'
+          path: beta-fixture
+          persist-credentials: false
+      - name: Preparar Chromium
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-tk
+      - name: Migración, integridad, recuperación y perfiles
+        env:
+          BETA_SOURCE: ${{ github.workspace }}/beta-fixture
+        run: |
+          node --check channels/channels.js
+          python3 tests/channels_flow.py
+      - name: Regresiones de Estable
+        run: |
+          for group in 'native*' performance full_updater; do
+            python3 -m unittest discover -s tests -p "test_${group}.py"
+          done
+          python3 tests/test_tv_settings_browser.py
