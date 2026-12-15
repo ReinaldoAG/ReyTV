@@ -45,6 +45,10 @@
       const node=nodes[i];
       const el=node.matches('a[href],button,[role="button"],[role="link"],[tabindex]')
         ? node : node.closest('a[href],button,[role="button"],[role="link"],[tabindex]')||node;
+      // Los contenedores de tarjetas con enlaces internos no son destinos
+      // independientes: seleccionar su wrapper daría foco a un bloque completo.
+      if(!el.matches('a[href],button,[role="button"],[role="link"],[tabindex]')&&
+         el.querySelector('a[href],button,[role="button"],[role="link"],[tabindex]'))continue;
       if(seen.has(el)||!el.isConnected||el.closest('[inert],[aria-hidden="true"],form')||
          el.matches('input,textarea,select,[contenteditable],[disabled],[aria-disabled="true"]'))continue;
       if(modal&&!modal.contains(el))continue;
