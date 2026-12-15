@@ -34,12 +34,27 @@ fi
 exec >>"$STATE/tv-session.log" 2>&1
 printf "\n=== Sesion TV 1.0.0: %s ===\n" "$(date -Is)"
 if [[ -f "$STATE/pending/recover" ]]; then bash "$STATE/pending/recover" --recover; fi
-# Un enlace estable para la extensión opcional, incluso al actualizar Beta.
-# No toca el perfil de Chrome ni sustituye directorios que el usuario creó.
-if [[ -n "${REYTV_SLOT:-}" && -d "$APP/experience" ]]; then
-  extension_link="$HOME/.local/share/reytv-channels/beta/experience"
-  if [[ -L "$extension_link" || ! -e "$extension_link" ]]; then
-    ln -sfn "$APP/experience" "$extension_link"
+# Copia física permanente: Chrome resuelve symlinks al cargar extensiones.
+# Solo Beta, sin editar Preferences ni autorizar extensiones automáticamente.
+if [[ "${REYTV_CHANNEL:-}" == beta && -d "$APP/experience" ]]; then
+  extension_dir="$(dirname "$APP")/experience-local"
+  if [[ ! -L "$extension_dir" && ( ! -e "$extension_dir" || -f "$extension_dir/.reytv-managed" ) ]]; then
+    if (
+      set -e
+      umask 077
+      mkdir -p "$extension_dir" || exit 1
+      touch "$extension_dir/.reytv-managed" || exit 1
+      for file in catalog.js netflix.js prime.js youtube.js manifest.json; do
+        [[ ! -L "$extension_dir/$file" ]] || exit 1
+        temp=$(mktemp "$extension_dir/.copy.XXXXXX") || exit 1
+        cat "$APP/experience/$file" > "$temp" || { rm -f "$temp"; exit 1; }
+        mv -fT "$temp" "$extension_dir/$file" || { rm -f "$temp"; exit 1; }
+      done
+    ); then
+      echo "ReyTV Experience sincronizada en $extension_dir"
+    else
+      echo "No se pudo sincronizar ReyTV Experience; el navegador seguirá disponible."
+    fi
   fi
 fi
 [ -s "$APP/index.html" ] && [ -s "$BIN/reytv-server.py" ] || { echo "Falta la instalación de ReyTV."; exit 1; }
