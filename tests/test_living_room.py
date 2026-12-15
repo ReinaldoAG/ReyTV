@@ -66,7 +66,7 @@ with sync_playwright() as p:
         page.get_by_role('button', name='Confiar').click()
         page.wait_for_timeout(120)
         assert actions[-1] == {"operation":"bt_trust","params":{"address":"AA:BB:CC:DD:EE:FF"}}
-        page.get_by_role('button', name='Olvidar').count() == 0
+        assert page.get_by_role('button', name='Olvidar').count() == 0
         page.locator("#remote-key-test").click()
         page.locator("#remote-capture").wait_for()
         page.keyboard.press("ArrowRight")
