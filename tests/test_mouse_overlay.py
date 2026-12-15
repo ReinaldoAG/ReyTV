@@ -124,8 +124,12 @@ def main():
             cmd("xdotool","mousemove","--window",ext_bar,"235","20","click","1")
             wait_until(page,lambda:"extensions" in cmd("xdotool","getactivewindow","getwindowname").lower() or
                        "extensiones" in cmd("xdotool","getactivewindow","getwindowname").lower())
+            print("Página de extensiones:",repr(cmd("xdotool","getactivewindow","getwindowname")),flush=True)
             ext_bar=show_toolbar(page,expected_width=304)
             cmd("xdotool","mousemove","--window",ext_bar,"22","20","click","1")
+            page.wait_for_timeout(550)
+            print("Después de volver:",repr(cmd("xdotool","getactivewindow","getwindowname")),
+                  [p.url for p in page.context.pages],flush=True)
             wait_until(page,lambda:"Servicio externo" in cmd("xdotool","getactivewindow","getwindowname"))
             assert page.url.endswith("/second"),"Netflix simulado debe conservar su pestaña"
             browser.close()
