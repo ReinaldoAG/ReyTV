@@ -121,10 +121,12 @@ def main():
             page.goto("https://example.test/second")
             page.bring_to_front()
             ext_bar=show_toolbar(page,expected_width=304)
+            origin_xid=cmd("xdotool","getactivewindow")
             cmd("xdotool","mousemove","--window",ext_bar,"235","20","click","1")
             wait_until(page,lambda:"extensions" in cmd("xdotool","getactivewindow","getwindowname").lower() or
                        "extensiones" in cmd("xdotool","getactivewindow","getwindowname").lower())
-            print("Página de extensiones:",repr(cmd("xdotool","getactivewindow","getwindowname")),flush=True)
+            print("Página de extensiones:",repr(cmd("xdotool","getactivewindow","getwindowname")),
+                  "window:",cmd("xdotool","getactivewindow"),"original:",origin_xid,flush=True)
             ext_bar=show_toolbar(page,expected_width=304)
             cmd("xdotool","mousemove","--window",ext_bar,"22","20","click","1")
             page.wait_for_timeout(550)
