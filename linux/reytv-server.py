@@ -452,7 +452,7 @@ def mouse_overlay():
     key_open=False;key_mode='lower';key_pressed=None;key_rect=(0,0,820,260);field_y=None
     focus_events=queue.SimpleQueue();mouse_down=False;opened_at=0.0;field_bounds=None
     mapped=False;pressed=None;last_window=0;last_size=None;last_raise=0.0;hover_since=None
-    extension_tab_open=False
+    extension_tab_open=False;extension_visible=False
     parent=os.getppid()
 
     def prop(window,atom):
@@ -554,25 +554,30 @@ def mouse_overlay():
         return True
 
     def open_extensions():
-        nonlocal extension_tab_open
+        nonlocal extension_tab_open,extension_visible
         if not browser_window():return
         if extension_tab_open:
-            chord(b"Alt_L",b"Left")
-            extension_tab_open=False
+            # Alternar entre la pestaña temporal y la aplicación original.
+            chord(b"Control_L",b"Shift_L",b"Tab") if extension_visible else chord(b"Control_L",b"Tab")
+            extension_visible=not extension_visible
             return
-        # Chrome kiosco puede abrir una pestaña en blanco al cerrar una nueva.
-        # Navegar en la misma pestaña evita esa pestaña huérfana. El perfil y
-        # las cookies de Netflix se mantienen y Atrás vuelve al sitio.
-        if not chord(b"Control_L",b"l"):return
+        # El modo kiosco de Chrome requiere abrir una pestaña nueva para
+        # permitir chrome://extensions. No se cierra Netflix ni Chrome.
+        if not chord(b"Control_L",b"t"):return
+        time.sleep(.2)
+        chord(b"Control_L",b"l")
         if type_internal_url():
             chord(b"Return")
             extension_tab_open=True
+            extension_visible=True
+        else:
+            chord(b"Control_L",b"w")
 
     def send_keys(home):
-        nonlocal extension_tab_open
-        if not home and extension_tab_open:
-            chord(b"Alt_L",b"Left")
-            extension_tab_open=False
+        nonlocal extension_visible
+        if not home and extension_tab_open and extension_visible:
+            chord(b"Control_L",b"Shift_L",b"Tab")
+            extension_visible=False
             return
         if home:chord(b"F8")
         else:chord(b"Alt_L",b"Left")
