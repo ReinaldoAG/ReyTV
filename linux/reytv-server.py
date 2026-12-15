@@ -386,6 +386,7 @@ def mouse_overlay():
         ("XGetWindowProperty",I,[P,U,U,L,L,I,U,C.POINTER(U),C.POINTER(I),C.POINTER(U),C.POINTER(U),C.POINTER(P)]),
         ("XGetClassHint",I,[P,U,C.POINTER(ClassHint)]),("XFree",I,[P]),
         ("XMapRaised",I,[P,U]),("XUnmapWindow",I,[P,U]),("XRaiseWindow",I,[P,U]),
+        ("XSetInputFocus",I,[P,U,I,U]),
         ("XMoveWindow",I,[P,U,I,I]),("XMoveResizeWindow",I,[P,U,I,I,C.c_uint,C.c_uint]),("XDestroyWindow",I,[P,U]),
         ("XQueryPointer",I,[P,U,C.POINTER(U),C.POINTER(U),C.POINTER(I),C.POINTER(I),C.POINTER(I),C.POINTER(I),C.POINTER(C.c_uint)]),("XPending",I,[P]),("XNextEvent",I,[P,C.POINTER(Event)]),
         ("XSetForeground",I,[P,P,U]),("XFillRectangle",I,[P,U,P,I,I,C.c_uint,C.c_uint]),
@@ -453,6 +454,7 @@ def mouse_overlay():
     focus_events=queue.SimpleQueue();mouse_down=False;opened_at=0.0;field_bounds=None
     mapped=False;pressed=None;last_window=0;last_size=None;last_raise=0.0;hover_since=None
     extension_tab_open=False;extension_visible=False
+    origin_window=0;extensions_window=0
     parent=os.getppid()
 
     def prop(window,atom):
@@ -553,16 +555,38 @@ def mouse_overlay():
         x.XFlush(d)
         return True
 
+    def activate_window(window):
+        """Restaurar una ventana Chrome sin alterar sus pestañas ni perfiles."""
+        if not window:return False
+        x.XRaiseWindow(d,window)
+        x.XSetInputFocus(d,window,2,0)
+        x.XFlush(d)
+        return True
+
+    def return_to_app():
+        nonlocal extension_visible,extensions_window
+        current=browser_window()
+        if current and current!=origin_window:extensions_window=current
+        if origin_window and current!=origin_window:
+            activate_window(origin_window)
+        else:
+            # Chrome puede abrirlo como una pestaña en la misma ventana.
+            chord(b"Control_L",b"Shift_L",b"Tab")
+        extension_visible=False
+
     def open_extensions():
-        nonlocal extension_tab_open,extension_visible
-        if not browser_window():return
+        nonlocal extension_tab_open,extension_visible,origin_window,extensions_window
+        current=browser_window()
+        if not current:return
         if extension_tab_open:
-            # Alternar entre la pestaña temporal y la aplicación original.
-            chord(b"Control_L",b"Shift_L",b"Tab") if extension_visible else chord(b"Control_L",b"Tab")
-            extension_visible=not extension_visible
+            if extension_visible:return_to_app()
+            else:
+                if extensions_window and extensions_window!=current:
+                    activate_window(extensions_window)
+                else:chord(b"Control_L",b"Tab")
+                extension_visible=True
             return
-        # El modo kiosco de Chrome requiere abrir una pestaña nueva para
-        # permitir chrome://extensions. No se cierra Netflix ni Chrome.
+        origin_window=current
         if not chord(b"Control_L",b"t"):return
         time.sleep(.2)
         chord(b"Control_L",b"l")
@@ -574,10 +598,8 @@ def mouse_overlay():
             chord(b"Control_L",b"w")
 
     def send_keys(home):
-        nonlocal extension_visible
         if not home and extension_tab_open and extension_visible:
-            chord(b"Control_L",b"Shift_L",b"Tab")
-            extension_visible=False
+            return_to_app()
             return
         if home:chord(b"F8")
         else:chord(b"Alt_L",b"Left")
