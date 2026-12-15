@@ -2,8 +2,10 @@ name: Validar ajustes nativos ReyTV
 
 on:
   push:
-    branches: [main, feat/living-room-1.0, feature/native-settings-0-4, feature/gui-installer-and-full-updater, feature/network-update-042, feature/tv-settings-043, feature/tv-experience-044, feature/back-navigation-045, feature/external-keyboard-046, feature/performance-050, feature/tv-polish-session-051]
+    branches: [main, integration/living-room-beta, feat/living-room-1.0, feature/native-settings-0-4, feature/gui-installer-and-full-updater, feature/network-update-042, feature/tv-settings-043, feature/tv-experience-044, feature/back-navigation-045, feature/external-keyboard-046, feature/performance-050, feature/tv-polish-session-051]
     paths:
+      - "linux/quick-panel.py"
+      - "channel.json"
       - "experience/**"
       - "tests/*.sh"
       - "iso/build.sh"
@@ -67,6 +69,6 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends openbox xdotool xvfb libxtst6 python3-tk unclutter xfonts-base x11-xserver-utils x11-utils
-          xvfb-run -a -s "-screen 0 1280x720x24" bash tests/session-smoke.sh
+          xvfb-run -a -s "-screen 0 1280x720x24" bash tests/panel-smoke.sh
           xvfb-run -a -s '-screen 0 1280x720x24' python3 tests/test_mouse_overlay.py
           xvfb-run -a -s '-screen 0 1280x720x24' python3 tests/test_browser_profile.py

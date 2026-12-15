@@ -112,7 +112,7 @@ def vaapi_snapshot():
 def browser_profile_health():
     """Indicadores del perfil, sin leer ni devolver cookies o contraseñas."""
     config = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home()/".config"))
-    profile = config/"reytv/chrome-profile"
+    profile = Path(os.environ.get("REYTV_PROFILE") or config/"reytv/chrome-profile")
     basic = (config/"reytv/tv-password-store-basic").is_file()
     cookie_files = (profile/"Default/Network/Cookies", profile/"Default/Cookies")
     return {"profile_writable": profile.is_dir() and os.access(profile, os.W_OK),
@@ -136,6 +136,12 @@ def performance_snapshot():
             "disk":{"percent":round(100*disk.used/disk.total),"free_gib":round(disk.free/1024**3,1)},
             "browser":tv_browser(),"video":vaapi_snapshot(),"zram":zram,
             "session":browser_profile_health()}
+
+
+channels = None
+if os.environ.get("REYTV_SLOT"):
+    sys.path.insert(0, os.environ["REYTV_MANAGER"])
+    import manager as channels
 
 
 class ReyTVServer(ThreadingHTTPServer):
@@ -171,6 +177,12 @@ class ReyTVHandler(BaseHTTPRequestHandler):
             self._send(403, {"error": "Acceso permitido solo desde este dispositivo"})
             return
         path = urlsplit(self.path).path
+        if channels and path == "/channels.js":
+            self._send(200, (channels.BASE/"channels.js").read_bytes(), "application/javascript")
+            return
+        if channels and path == "/api/channels":
+            self._send(200, channels.report())
+            return
         if path == "/api/status":
             self._send(200, {"ready": True, "token": self.server.csrf,
                              "power": os.environ.get("REYTV_TV_PID", "").isdigit() and Path("/run/systemd/system").is_dir(),
@@ -191,13 +203,18 @@ class ReyTVHandler(BaseHTTPRequestHandler):
             except OSError:
                 self._send(404, {"error": "No se encuentra el menú de ReyTV"})
                 return
+            if channels:
+                html = html.replace(b"<script>", b'<script src="/channels.js"></script><script>', 1)
             self._send(200, html, "text/html; charset=utf-8")
         else:
             self._send(404, {"error": "No encontrado"})
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path not in ("/api/check", "/api/update", "/api/rollback", "/api/native/action", "/api/native/scan"):
+        if channels and path in ("/api/check","/api/update","/api/rollback"):
+            self._send(409, {"error": "Usa el gestor de canales."})
+            return
+        if not (channels and path == "/api/channels") and path not in ("/api/check", "/api/update", "/api/rollback", "/api/native/action", "/api/native/scan"):
             self._send(404, {"error": "Acción desconocida"})
             return
         # Los sitios externos no pueden solicitar una actualización mediante
@@ -213,6 +230,9 @@ class ReyTVHandler(BaseHTTPRequestHandler):
             self._send(409, {"error": "Ya se está realizando otra operación"})
             return
         try:
+            if channels and path == "/api/channels":
+                channels.request(self)
+                return
             if path.startswith("/api/native/"):
                 try:
                     body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
@@ -280,7 +300,7 @@ class ReyTVHandler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             return False
-        return (0 <= length <= 2) if not path.startswith("/api/native/") else (2 <= length <= 2048)
+        return (0 <= length <= 2) if path != "/api/channels" and not path.startswith("/api/native/") else (2 <= length <= 2048)
 
     def _native(self):
         module_path = self.server.bin_dir / "reytv-native.py"
@@ -393,19 +413,21 @@ def mouse_overlay():
         grab = fn(x,"XGrabKey",I,P,I,C.c_uint,U,I,I,I)
         for modifiers in (0,2,16,18):  # Bloq Mayús y Bloq Num
             grab(d,control_key,modifiers,root,False,1,1)
-    last_control = 0
+    panel = None
     def open_control():
-        import signal
-        nonlocal last_control
-        if time.monotonic() - last_control < 1.5:
+        nonlocal panel
+        if panel is not None and panel.poll() is None:
+            panel.terminate()
             return
-        last_control = time.monotonic()
-        state = Path(os.environ.get("XDG_STATE_HOME") or Path.home()/".local/state")/"reytv"
-        try:
+        script = Path(__file__).with_name("quick-panel.py")
+        if script.is_file():
+            panel = subprocess.Popen([sys.executable, str(script)])
+        else:
+            # Compatibilidad con el antiguo paquete de cinco archivos.
+            import signal
+            state = Path(os.environ.get("XDG_STATE_HOME") or Path.home()/".local/state")/"reytv"
             (state/("control."+pid)).touch(mode=0o600)
             os.kill(int(pid),signal.SIGUSR1)
-        except OSError:
-            print("No se pudo abrir el centro de control.",file=sys.stderr)
 
     width,height=(176 if controls else 132),44
     win=x.XCreateSimpleWindow(d,root,0,0,width,height,1,0x839DD0,0x162745)
@@ -708,6 +730,7 @@ def mouse_overlay():
             x.XFlush(d)
             time.sleep(.05 if mapped or near or key_open or field_bounds else .1)
     finally:
+        if panel and panel.poll() is None:panel.terminate()
         if font:x.XUnloadFont(d,font)
         x.XFreeGC(d,kgc);x.XDestroyWindow(d,kw)
         x.XFreeGC(d,gc);x.XDestroyWindow(d,win);x.XCloseDisplay(d)
