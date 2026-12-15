@@ -58,7 +58,11 @@
   }
   function select(el){
     if(!el)return false;
-    current?.removeAttribute('data-reytv-focus');
+    // Evita que el evento focusin de Chrome interprete el cambio propio
+    // del navegador de ReyTV como una selección ajena.
+    const previous=current;
+    current=null;
+    previous?.removeAttribute('data-reytv-focus');
     if(temporaryTab){temporaryTab.removeAttribute('tabindex');temporaryTab=null;}
     if(el.tabIndex<0 && !el.hasAttribute('tabindex')){
       el.setAttribute('tabindex','0');
