@@ -457,7 +457,7 @@ def mouse_overlay():
     key_open=False;key_mode='lower';key_pressed=None;key_rect=(0,0,820,260);field_y=None
     focus_events=queue.SimpleQueue();mouse_down=False;opened_at=0.0;field_bounds=None
     mapped=False;pressed=None;last_window=0;last_size=None;last_raise=0.0;hover_since=None
-    extensions_open=False;origin_window=0;manager_window=0
+    extensions_open=False;origin_window=0;manager_window=0;origin_needs_tab_restore=False
 
     parent=os.getppid()
 
@@ -577,8 +577,19 @@ def mouse_overlay():
         x.XSetInputFocus(d,window,2,0)
         x.XFlush(d)
 
+    def restore_original_chrome():
+        nonlocal origin_needs_tab_restore
+        activate_chrome_window(origin_window)
+        # Al abrir el gestor desde kiosco, Chrome deja una nueva pestaña
+        # activa en la ventana original. Recuperar la ficha anterior solo
+        # en el primer regreso; después el foco ya queda en Netflix.
+        if origin_needs_tab_restore:
+            time.sleep(.13)
+            chord(b"Control_L",b"Shift_L",b"Tab")
+            origin_needs_tab_restore=False
+
     def open_extensions():
-        nonlocal extensions_open,origin_window,manager_window
+        nonlocal extensions_open,origin_window,manager_window,origin_needs_tab_restore
         current=browser_window()
         if not current:return
         if extensions_open:
@@ -586,9 +597,10 @@ def mouse_overlay():
                 activate_chrome_window(manager_window)
             else:
                 if current!=origin_window:manager_window=current
-                activate_chrome_window(origin_window)
+                restore_original_chrome()
             return
         origin_window=current
+        origin_needs_tab_restore=True
         # Chrome en modo kiosco abre chrome://extensions en otra ventana.
         # Recordar el identificador X11 de Netflix para poder regresar.
         if not chord(b"Control_L",b"t"):return
@@ -604,7 +616,7 @@ def mouse_overlay():
         current=browser_window()
         if not home and extensions_open and current and current!=origin_window:
             manager_window=current
-            activate_chrome_window(origin_window)
+            restore_original_chrome()
             return
         if home:chord(b"F8")
         else:chord(b"Alt_L",b"Left")
