@@ -28,13 +28,13 @@ def wait_until(page, condition, seconds=10):
         page.wait_for_timeout(100)
     raise AssertionError("No se cumplió condición X11")
 
-def show_toolbar(page):
+def show_toolbar(page, expected_width=132):
     cmd("xdotool","mousemove","1252","30")
     win=wait_until(page,overlay_id)
     info=cmd("xdotool","getwindowgeometry","--shell",win)
     geo=dict(line.split("=",1) for line in info.splitlines() if "=" in line)
     assert int(geo["X"])>1100 and 0<=int(geo["Y"])<50, geo
-    assert int(geo["WIDTH"])==132, geo
+    assert int(geo["WIDTH"])==expected_width, geo
     return win
 
 def main():
@@ -111,8 +111,25 @@ def main():
             cmd("xdotool","mousemove","--window",window,"22","20","click","1")
             page.wait_for_url("**/index.html")
             wait_until(page,lambda:not overlay_id())
+            # Beta: botón visible «Extensiones» sobre servicios de terceros,
+            # misma sesión Chrome, nunca se abre una sesión de sistema separada.
+            overlay.terminate()
+            overlay.wait(timeout=5)
+            beta_env={**os.environ,"REYTV_CONTROL":"1","REYTV_TV_PID":str(os.getpid())}
+            overlay=subprocess.Popen([sys.executable,str(ROOT/"linux/reytv-server.py"),
+                                      "--mouse-overlay"],env=beta_env)
+            page.goto("https://example.test/second")
+            page.bring_to_front()
+            ext_bar=show_toolbar(page,expected_width=304)
+            cmd("xdotool","mousemove","--window",ext_bar,"235","20","click","1")
+            wait_until(page,lambda:"extensions" in cmd("xdotool","getactivewindow","getwindowname").lower() or
+                       "extensiones" in cmd("xdotool","getactivewindow","getwindowname").lower())
+            ext_bar=show_toolbar(page,expected_width=304)
+            cmd("xdotool","mousemove","--window",ext_bar,"22","20","click","1")
+            wait_until(page,lambda:"Servicio externo" in cmd("xdotool","getactivewindow","getwindowname"))
+            assert page.url.endswith("/second"),"Netflix simulado debe conservar su pestaña"
             browser.close()
-        print("Superposición X11: atrás, inicio, foco y ocultamiento local correctos.")
+        print("Superposición X11: atrás, inicio, teclado y Extensiones Beta correctos.")
     finally:
         if overlay:
             overlay.terminate()
