@@ -35,9 +35,17 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
         def press(key):
             return page.evaluate("""key=>document.activeElement.dispatchEvent(
                 new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}))""",key)
-        assert press("ArrowRight")
-        assert not press("F6"), url
-        assert page.locator("[data-reytv-focus]").inner_text()=="0"
+        if "netflix.com" in url:
+            # En Netflix el mando funciona sin activar F6 primero.
+            assert not press("ArrowRight")
+            assert page.locator("[data-reytv-focus]").inner_text()=="1"
+            assert not press("Escape")
+            assert not page.locator("[data-reytv-focus]").count()
+            assert not press("F6")
+        else:
+            assert press("ArrowRight")
+            assert not press("F6"), url
+            assert page.locator("[data-reytv-focus]").inner_text()=="0"
         assert not press("ArrowRight")
         assert page.locator("[data-reytv-focus]").inner_text()=="1"
         assert not press("Escape")
