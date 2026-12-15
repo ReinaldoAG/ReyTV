@@ -2,6 +2,7 @@
 // No manipula el reproductor, la autenticación, el DRM ni el contenido de los formularios.
 (() => {
   let current=null, selectedUrl="", badge=null, badgeTimer=null, temporaryTab=null;
+  let stats={};
   const outline=document.createElement('style');
   outline.textContent='[data-reytv-focus]{outline:5px solid #fff!important;outline-offset:3px!important;box-shadow:0 0 0 9px #06182199!important;border-radius:5px!important}';
 
@@ -25,23 +26,51 @@
     return el instanceof Element &&
       (el.isContentEditable || !!el.closest('input,textarea,select,form,[contenteditable],[role=textbox],[role=slider],iframe,video'));
   }
+  function visible(el){
+    if(typeof el.checkVisibility==='function' && !el.checkVisibility({visibilityProperty:true,opacityProperty:true}))return false;
+    const r=el.getBoundingClientRect(), style=getComputedStyle(el);
+    return r.width>0&&r.height>0&&style.visibility!=='hidden'&&style.display!=='none'&&style.opacity!=='0';
+  }
   function blockingDialog(){
-    return document.querySelector('dialog[open],[aria-modal=true]:not([aria-hidden=true]),[role=dialog]:not([hidden]):not([aria-hidden=true])');
+    return [...document.querySelectorAll('dialog[open],[aria-modal="true"],[role="dialog"]')].find(el=>{
+      if(el.closest('[hidden],[aria-hidden="true"],[inert]')||!visible(el))return false;
+      const r=el.getBoundingClientRect();
+      if(r.width<40||r.height<40||r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return false;
+      const hit=document.elementFromPoint(Math.max(0,Math.min(innerWidth-1,r.left+r.width/2)),Math.max(0,Math.min(innerHeight-1,r.top+r.height/2)));
+      return hit && el.contains(hit);
+    })||null;
   }
   // Adaptación de cortesía para cambios en el DOM de Netflix. Otros servicios
   // mantienen únicamente sus selectores específicos y la activación F6.
   function entries(){
     const modal=blockingDialog();
-    const profileGate=!!document.querySelector('.profiles-gate-container,.profile-gate,[data-uia="profile-gate"]');
-    if(modal && !(catalog.profiles && profileGate))return [];
+    const profileGate=!!document.querySelector('.profiles-gate-container,.profile-gate,[data-uia="profile-gate"]') || /profile/i.test(location.pathname);
+    stats={total:0,hidden:0,excluded:0,geometry:0,covered:0,usable:0,onScreen:0,modal:!!modal};
+    if(modal && !catalog.autoStart && !(catalog.profiles && profileGate))return [];
     const selectors=catalog.autoStart
       ? catalog.links+',a[href],button:not([disabled]),[role="button"],[role="link"],[tabindex="0"],[data-uia*="title-card"],[data-testid*="title-card"],[class*="title-card"],[class*="titleCard"]'
       : catalog.links;
     const results=[],seen=new Set();
     // Los catálogos grandes pueden contener cientos de títulos fuera de pantalla.
     // El límite evita ralentizar el Chromebox cuando se mantiene pulsada una flecha.
-    const nodes=document.querySelectorAll(selectors);
-    for(let i=0;i<Math.min(nodes.length,850);i++){
+    const scope=modal||document;
+    const nodes=[...scope.querySelectorAll(selectors)];
+    // Interfaces modernas: imágenes dentro de tarjetas con handlers en divs.
+    if(catalog.autoStart){
+      for(const image of [...scope.querySelectorAll('img,picture,[role="img"]')].slice(0,650)){
+        let candidate=image.closest('a[href],button,[role="button"],[role="link"],[tabindex],[data-uia*="profile"],[data-uia*="card"],[data-testid*="card"],[class*="profile-avatar"]');
+        if(!candidate){
+          for(let p=image.parentElement,depth=0;p&&depth<5;p=p.parentElement,depth++){
+            const r=p.getBoundingClientRect();
+            if(r.width>innerWidth*.8||r.height>innerHeight*.65)break;
+            if(getComputedStyle(p).cursor==='pointer'||p.hasAttribute('onclick')){candidate=p;break;}
+          }
+        }
+        if(candidate&&candidate!==image)nodes.push(candidate);
+      }
+    }
+    stats.total=nodes.length;
+    for(let i=0;i<Math.min(nodes.length,1500);i++){
       const node=nodes[i];
       const el=node.matches('a[href],button,[role="button"],[role="link"],[tabindex]')
         ? node : node.closest('a[href],button,[role="button"],[role="link"],[tabindex]')||node;
@@ -49,22 +78,23 @@
       // independientes: seleccionar su wrapper daría foco a un bloque completo.
       if(!el.matches('a[href],button,[role="button"],[role="link"],[tabindex]')&&
          el.querySelector('a[href],button,[role="button"],[role="link"],[tabindex]'))continue;
-      if(seen.has(el)||!el.isConnected||el.closest('[inert],[aria-hidden="true"],form')||
-         el.matches('input,textarea,select,[contenteditable],[disabled],[aria-disabled="true"]'))continue;
-      if(modal&&!modal.contains(el))continue;
-      if(el.matches('a[href]')&&el.origin!==location.origin)continue;
-      if(!el.checkVisibility({visibilityProperty:true,opacityProperty:true}))continue;
+      if(seen.has(el))continue;
+      seen.add(el);
+      if(!el.isConnected||el.closest('[inert],[aria-hidden="true"],form')||
+         el.matches('input,textarea,select,[contenteditable],[disabled],[aria-disabled="true"]')||
+         (modal&&!modal.contains(el))||(el.matches('a[href]')&&el.origin!==location.origin)){stats.excluded++;continue;}
+      if(!visible(el)){stats.hidden++;continue;}
       const r=el.getBoundingClientRect();
       if(r.width<28||r.height<24||r.bottom< -innerHeight||r.top>innerHeight*2||
-         r.right<0||r.left>=innerWidth)continue;
+         r.right<=0||r.left>=innerWidth){stats.geometry++;continue;}
       const x=r.left+r.width/2,y=r.top+r.height/2;
-      if(x<0||x>=innerWidth)continue;
+      if(x<0||x>=innerWidth){stats.geometry++;continue;}
       // Excluir elementos tapados de la pantalla; no penalizar carruseles
       // cuando la tarjeta visible tiene un overlay decorativo encima.
       if(y>=0&&y<innerHeight){
         const above=document.elementFromPoint(x,y);
         if(above&&!el.contains(above)&&!above.contains(el)&&
-           !above.closest('[class*="title-card"],[class*="titleCard"],[data-uia*="title-card"]'))continue;
+           !above.closest('[class*="title-card"],[class*="titleCard"],[data-uia*="title-card"]')){stats.covered++;continue;}
       }
       seen.add(el);
       const isCard=!!(
@@ -77,6 +107,8 @@
         -(el.closest('header,nav,[role="navigation"]')?10:0);
       results.push({el,x,y,score});
     }
+    stats.usable=results.length;
+    stats.onScreen=results.filter(item=>item.y>=0&&item.y<innerHeight).length;
     return results;
   }
   function firstVisible(items){
@@ -101,8 +133,9 @@
       el.setAttribute('tabindex','0');
       temporaryTab=el;
     }
-    el.focus({preventScroll:true});
-    if(document.activeElement!==el){
+    if(typeof el.focus==='function')el.focus({preventScroll:true});
+    // En Netflix algunas tarjetas son contenedores de React sin foco nativo.
+    if(document.activeElement!==el&&!catalog.autoStart){
       reset();
       return false;
     }
@@ -119,7 +152,7 @@
     badge.textContent=message;
     badge.style.cssText='position:fixed;bottom:5%;left:50%;transform:translateX(-50%);padding:12px 22px;border-radius:20px;background:#092129;color:#fff;font:600 17px sans-serif;pointer-events:none;z-index:2147483647';
     document.body.append(badge);
-    badgeTimer=setTimeout(()=>{badge?.remove();badge=null;},2400);
+    badgeTimer=setTimeout(()=>{badge?.remove();badge=null;},catalog.autoStart?6000:2400);
   }
   function nearest(from,list,key){
     const vector={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[key];
@@ -169,13 +202,13 @@
     }
     if(e.key==='Escape'&&current){reset();e.preventDefault();return;}
     if(e.key==='F6'){
-      if(current){reset();e.preventDefault();return;}
+      if(current)reset();
       const list=entries();
       const first=firstVisible(list);
       if(first&&select(first.el)){
         showHint('ReyTV Experience activa · '+list.length+' controles detectados');
       }else{
-        showHint('ReyTV Experience activa · No se detectaron tarjetas en esta pantalla');
+        showHint('ReyTV Experience activa · No se detectaron tarjetas seleccionables · DOM '+(stats.total||0)+' · válidos '+(stats.usable||0)+' · visibles '+(stats.onScreen||0)+' · ocultos '+(stats.hidden||0)+' · excluidos '+(stats.excluded||0)+' · geometría '+(stats.geometry||0)+' · tapados '+(stats.covered||0)+' · diálogo '+(stats.modal?'sí':'no'));
       }
       e.preventDefault();
       return;
@@ -190,7 +223,7 @@
     }
     if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
     const list=entries();
-    if(list.length<2){if(current)reset();return;}
+    if(!list.length){if(current)reset();return;}
     let from=list.find(item=>item.el===current);
     if(!from){
       if(!catalog.autoStart)return;
