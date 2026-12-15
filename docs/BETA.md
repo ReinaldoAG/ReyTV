@@ -45,3 +45,15 @@ ReyTV Experience 1.0.2 incluye una selección alternativa de controles para vari
 El mismo perfil Beta conserva la extensión descomprimida; después de actualizar el paquete, Chrome podría necesitar que se pulse **Recargar** en `chrome://extensions/` y se vuelva a abrir la página de Netflix. Si el gestor de canales devuelve Estable tras salir a LXQt, volver a activar Beta antes de probar. No hay alteraciones de DRM, cuentas, Bluetooth ni perfil Estable.
 
 **Criterio de aceptación pendiente:** comprobar en Netflix real que el primer botón en Netflix resalta una película, que izquierda/derecha se mueven entre títulos, arriba/abajo cambian filas y Enter selecciona la ficha. Las pruebas automáticas no equivalen a esta validación.
+
+## Beta 1.0.0-beta.4 · Extensiones desde las aplicaciones
+
+Se incorpora un botón **Extensiones** al panel flotante X11 de las aplicaciones externas (Netflix, YouTube y otros sitios). Al mover el mouse hasta la esquina superior derecha aparecen Atrás, Inicio, Teclado, Controles y el nuevo botón textual **Extensiones**. No se muestra en Inicio de ReyTV. También se puede abrir con **F7** usando el teclado físico, siempre que el modo TV Beta esté activo.
+
+- El botón abre `chrome://extensions/` en **otra pestaña del Chrome que está ejecutando el servicio**, con el mismo perfil Beta y sin cerrar la pestaña ni la sesión de Netflix. No lee ni modifica los datos privados de las extensiones.
+- El botón **Atrás** del panel cierra esa pestaña temporal cuando detecta la página del administrador de extensiones, devolviendo el foco al sitio anterior. También sirve el atajo habitual **Ctrl + W**. No se reinicia Chrome.
+- Desde Chrome puedes comprobar si ReyTV Experience aparece activada, actualizarla con el icono recargar y abrir Detalles para revisar su acceso a Netflix. Ese control de permisos permanece en manos de Chrome.
+- La barra usa F7 solo en la sesión de Beta. El canal Estable, su perfil y sus controles no se modifican. El atajo original F8 (Inicio) y F9 (Volumen) siguen igual.
+- El panel sigue oculto salvo cuando el puntero está en la esquina; de ese modo no tapa permanentemente la página ni intercepta sus clics.
+
+**Validación pendiente:** comportamiento en Google Chrome real del Chromebox CN60. El navegador Chromium de pruebas no reproduce todas las particularidades de la versión oficial ni confirma que ReyTV Experience funcione en Netflix. Si F7 o el botón no abren el administrador, la instalación existente de la Beta no debe verse afectada.
