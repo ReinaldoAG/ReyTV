@@ -1,20 +1,35 @@
 {
   "manifest_version": 3,
   "name": "ReyTV Experience",
-  "version": "1.0.0",
-  "description": "F6 activa o desactiva la navegación de catálogo con flechas y Enter.",
+  "version": "1.0.1",
+  "description": "Navegación espacial con mando en perfiles y catálogos de Netflix; F6 en YouTube y Prime Video.",
   "content_scripts": [
     {
-      "matches": ["https://www.youtube.com/*"],
-      "js": ["youtube.js", "catalog.js"]
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "youtube.js",
+        "catalog.js"
+      ]
     },
     {
-      "matches": ["https://www.netflix.com/*"],
-      "js": ["netflix.js", "catalog.js"]
+      "matches": [
+        "https://www.netflix.com/*"
+      ],
+      "js": [
+        "netflix.js",
+        "catalog.js"
+      ]
     },
     {
-      "matches": ["https://www.primevideo.com/*"],
-      "js": ["prime.js", "catalog.js"]
+      "matches": [
+        "https://www.primevideo.com/*"
+      ],
+      "js": [
+        "prime.js",
+        "catalog.js"
+      ]
     }
   ]
 }
