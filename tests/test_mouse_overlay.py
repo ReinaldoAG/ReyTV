@@ -127,12 +127,13 @@ def main():
                        "extensiones" in cmd("xdotool","getactivewindow","getwindowname").lower())
             print("Página de extensiones:",repr(cmd("xdotool","getactivewindow","getwindowname")),
                   "window:",cmd("xdotool","getactivewindow"),"original:",origin_xid,flush=True)
-            # El Chrome kiosco de pruebas puede crear una ventana nueva;
-            # no suponer que Atrás regresa a la ventana anterior.
-            assert page.url.endswith("/second"),"El servicio original debe permanecer abierto"
-            marker.unlink(missing_ok=True)
-            cmd("xdotool","key","F8")
-            wait_until(page, marker.exists)
+            # Chrome Chrome-for-Testing abre el administrador en otra
+            # ventana: Atrás debe activar la ventana original por EWMH.
+            ext_bar=show_toolbar(page,expected_width=304)
+            cmd("xdotool","mousemove","--window",ext_bar,"22","20","click","1")
+            wait_until(page,lambda:cmd("xdotool","getactivewindow")==origin_xid)
+            assert page.url.endswith("/second")
+            assert "Servicio externo" in cmd("xdotool","getactivewindow","getwindowname")
             browser.close()
         print("Superposición X11: gestor Extensiones accesible y retorno seguro a Inicio verificados.")
     finally:
