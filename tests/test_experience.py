@@ -106,6 +106,26 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     assert modern.locator("[data-reytv-focus]").get_attribute("id")=="posterA"
     modern.close()
 
+    # Un diálogo oculto no debe bloquear un catálogo moderno.
+    custom=context.new_page()
+    custom_html=(
+        '<div role="dialog" style="display:none">oculto</div>'
+        '<main><div id="a" style="display:inline-block;cursor:pointer;width:180px;height:100px" onclick="this.dataset.clicked=1"><img alt="A" style="width:100%;height:100%"></div>'
+        '<div id="b" style="display:inline-block;cursor:pointer;width:180px;height:100px" onclick="this.dataset.clicked=1"><img alt="B" style="width:100%;height:100%"></div></main>'
+    )
+    custom.route("**/*",lambda r:r.fulfill(body=custom_html,content_type="text/html"))
+    custom.goto("https://www.netflix.com/browse")
+    if not installed:
+        custom.add_script_tag(path=str(EXT/"netflix.js"))
+        custom.add_script_tag(path=str(EXT/"catalog.js"))
+    custom.keyboard.press("F6")
+    assert custom.locator("[data-reytv-focus]").get_attribute("id")=="a"
+    custom.keyboard.press("ArrowRight")
+    assert custom.locator("[data-reytv-focus]").get_attribute("id")=="b"
+    custom.keyboard.press("Enter")
+    assert custom.locator("#b").get_attribute("data-clicked")=="1"
+    custom.close()
+
     # F6 distingue "extensión activa sin tarjetas" de extensión no cargada.
     empty=context.new_page()
     empty.route("**/*",lambda r:r.fulfill(body="<p>Catálogo vacío</p>",content_type="text/html"))
@@ -116,6 +136,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     assert not empty.evaluate("""()=>document.dispatchEvent(
         new KeyboardEvent('keydown',{key:'F6',bubbles:true,cancelable:true}))""")
     assert "No se detectaron tarjetas" in empty.locator("body").inner_text()
+    assert "DOM 0" in empty.locator("body").inner_text()
     empty.close()
     context.close()
 print("Catálogos y exclusión de credenciales OK", "MV3" if installed else "scripts")
