@@ -368,10 +368,6 @@ def mouse_overlay():
     class Event(C.Union):
         _fields_ = [("type",I),("button",Button),("pad",L*24)]
 
-    class ClientMessage(C.Structure):
-        _fields_ = [("type",I),("serial",U),("send_event",I),("display",P),
-                    ("window",U),("message_type",U),("format",I),("data",L*5)]
-
     class ClassHint(C.Structure):
         _fields_ = [("res_name",P),("res_class",P)]
 
@@ -390,7 +386,6 @@ def mouse_overlay():
         ("XGetWindowProperty",I,[P,U,U,L,L,I,U,C.POINTER(U),C.POINTER(I),C.POINTER(U),C.POINTER(U),C.POINTER(P)]),
         ("XGetClassHint",I,[P,U,C.POINTER(ClassHint)]),("XFree",I,[P]),
         ("XMapRaised",I,[P,U]),("XUnmapWindow",I,[P,U]),("XRaiseWindow",I,[P,U]),
-        ("XSetInputFocus",I,[P,U,I,U]),("XSendEvent",I,[P,U,I,L,P]),
         ("XMoveWindow",I,[P,U,I,I]),("XMoveResizeWindow",I,[P,U,I,I,C.c_uint,C.c_uint]),("XDestroyWindow",I,[P,U]),
         ("XQueryPointer",I,[P,U,C.POINTER(U),C.POINTER(U),C.POINTER(I),C.POINTER(I),C.POINTER(I),C.POINTER(I),C.POINTER(C.c_uint)]),("XPending",I,[P]),("XNextEvent",I,[P,C.POINTER(Event)]),
         ("XSetForeground",I,[P,P,U]),("XFillRectangle",I,[P,U,P,I,I,C.c_uint,C.c_uint]),
@@ -457,7 +452,7 @@ def mouse_overlay():
     key_open=False;key_mode='lower';key_pressed=None;key_rect=(0,0,820,260);field_y=None
     focus_events=queue.SimpleQueue();mouse_down=False;opened_at=0.0;field_bounds=None
     mapped=False;pressed=None;last_window=0;last_size=None;last_raise=0.0;hover_since=None
-    extensions_open=False;origin_window=0;manager_window=0;origin_needs_tab_restore=False
+    extension_panel=None
 
     parent=os.getppid()
 
@@ -533,93 +528,19 @@ def mouse_overlay():
         x.XFlush(d)
         return True
 
-    def type_internal_url():
-        """Teclear una URL constante usando el mapa de teclado del equipo.
-        No se consulta portapapeles, cuentas ni datos de otras extensiones.
-        """
-        url="chrome://extensions/"
-        shift=x.XKeysymToKeycode(d,x.XStringToKeysym(b"Shift_L"))
-        altgr=x.XKeysymToKeycode(d,x.XStringToKeysym(b"ISO_Level3_Shift"))
-        events=[]
-        for letter in url:
-            found=None
-            for level in range(4):
-                if level&1 and not shift or level&2 and not altgr:continue
-                for code in range(8,256):
-                    if x.XkbKeycodeToKeysym(d,code,0,level)==ord(letter):
-                        found=(code,level);break
-                if found:break
-            if not found:return False
-            events.append(found)
-        for code,level in events:
-            mods=([altgr] if level&2 else [])+([shift] if level&1 else [])
-            for mod in mods:fake(d,mod,True,0)
-            fake(d,code,True,0);fake(d,code,False,0)
-            for mod in reversed(mods):fake(d,mod,False,0)
-        x.XFlush(d)
-        return True
-
-    def activate_chrome_window(window):
-        """Pedir al gestor de ventanas X11 activar el Chrome original."""
-        if not window:return
-        request=ClientMessage()
-        request.type=33  # ClientMessage
-        request.send_event=1
-        request.display=d
-        request.window=window
-        request.message_type=active_atom
-        request.format=32
-        request.data[0]=1  # EWMH: petición procedente de una aplicación
-        request.data[1]=0  # timestamp desconocido
-        request.data[2]=0
-        x.XSendEvent(d,root,False,(1<<20)|(1<<19),C.byref(request))
-        x.XRaiseWindow(d,window)
-        x.XSetInputFocus(d,window,2,0)
-        x.XFlush(d)
-
-    def restore_original_chrome():
-        nonlocal origin_needs_tab_restore
-        activate_chrome_window(origin_window)
-        # Al abrir el gestor desde kiosco, Chrome deja una nueva pestaña
-        # activa en la ventana original. Recuperar la ficha anterior solo
-        # en el primer regreso; después el foco ya queda en Netflix.
-        if origin_needs_tab_restore:
-            time.sleep(.13)
-            chord(b"Control_L",b"Shift_L",b"Tab")
-            origin_needs_tab_restore=False
-
     def open_extensions():
-        nonlocal extensions_open,origin_window,manager_window,origin_needs_tab_restore
-        current=browser_window()
-        if not current:return
-        if extensions_open:
-            if current==origin_window and manager_window:
-                activate_chrome_window(manager_window)
-            else:
-                if current!=origin_window:manager_window=current
-                restore_original_chrome()
+        nonlocal extension_panel
+        if not browser_window():return
+        if extension_panel is not None and extension_panel.poll() is None:
+            extension_panel.terminate()
             return
-        origin_window=current
-        origin_needs_tab_restore=True
-        # Chrome en modo kiosco abre chrome://extensions en otra ventana.
-        # Recordar el identificador X11 de Netflix para poder regresar.
-        if not chord(b"Control_L",b"t"):return
-        time.sleep(.2)
-        chord(b"Control_L",b"l")
-        if type_internal_url():
-            chord(b"Return")
-            extensions_open=True
-        else:chord(b"Control_L",b"w")
+        script=Path(__file__).with_name("quick-panel.py")
+        if script.is_file():
+            extension_panel=subprocess.Popen([sys.executable,str(script),"--extensions"])
 
     def send_keys(home):
-        nonlocal manager_window
-        current=browser_window()
-        if not home and extensions_open and current and current!=origin_window:
-            manager_window=current
-            restore_original_chrome()
-            return
-        if home:chord(b"F8")
-        else:chord(b"Alt_L",b"Left")
+        keys=[b"F8"] if home else [b"Alt_L",b"Left"]
+        chord(*keys)
 
     # El monitor solo escucha cambios de foco y estados editables; jamás lee el texto.
     # AT-SPI es opcional. Si no está disponible, el botón Teclado funciona igual.
@@ -843,6 +764,7 @@ def mouse_overlay():
             time.sleep(.05 if mapped or near or key_open or field_bounds else .1)
     finally:
         if panel and panel.poll() is None:panel.terminate()
+        if extension_panel and extension_panel.poll() is None:extension_panel.terminate()
         if font:x.XUnloadFont(d,font)
         x.XFreeGC(d,kgc);x.XDestroyWindow(d,kw)
         x.XFreeGC(d,gc);x.XDestroyWindow(d,win);x.XCloseDisplay(d)
