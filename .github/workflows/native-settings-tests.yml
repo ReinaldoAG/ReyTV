@@ -2,7 +2,7 @@ name: Validar ajustes nativos ReyTV
 
 on:
   push:
-    branches: [main, integration/living-room-beta, feat/living-room-1.0, feature/native-settings-0-4, feature/gui-installer-and-full-updater, feature/network-update-042, feature/tv-settings-043, feature/tv-experience-044, feature/back-navigation-045, feature/external-keyboard-046, feature/performance-050, feature/tv-polish-session-051]
+    branches: [main, integration/living-room-beta, feature/sony-remote-navigation-beta, feat/living-room-1.0, feature/native-settings-0-4, feature/gui-installer-and-full-updater, feature/network-update-042, feature/tv-settings-043, feature/tv-experience-044, feature/back-navigation-045, feature/external-keyboard-046, feature/performance-050, feature/tv-polish-session-051]
     paths:
       - "linux/quick-panel.py"
       - "channel.json"
