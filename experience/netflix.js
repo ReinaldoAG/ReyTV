@@ -424,7 +424,7 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
 /* ReyTV native catalogue: independent presentation, original actions. */
 (()=>{
  let host,root,rows=[],r=0,c=0,disabled=false,url=location.href;
- const eligible=()=>/^\/browse(?:\/|$)/.test(location.pathname)&&!document.querySelector('[aria-modal=true],.profiles-gate-container');
+ const eligible=()=>/^\/browse(?:\/|$)/.test(location.pathname)&&!document.querySelector('.profiles-gate-container')&&![...document.querySelectorAll('[aria-modal=true]')].some(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility==='visible');
  function close(){host?.remove();host=root=null;}
  function collect(){
  const groups=[];
@@ -444,15 +444,16 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
  function activate(item){disabled=true;close();if(item?.a.isConnected)item.a.click();}
  function render(){
  rows=collect();if(!rows.length)return;
- host=document.createElement('div');host.id='reytv-native-catalog';host.style.cssText='position:fixed;inset:0;z-index:2147483645;background:#101010';
+ host=document.createElement('div');host.id='reytv-native-catalog';host.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#101010';
  root=host.attachShadow({mode:'open'});
- root.innerHTML='<style>:host{color:white;font:20px Arial}main{height:100%;overflow:auto;box-sizing:border-box;padding:28px 40px}header{display:flex;gap:24px;align-items:center;margin-bottom:24px}strong{color:#e50914;font-size:30px}h2{font-size:22px;margin:12px 5px 0}section{display:flex;gap:16px;overflow:auto;padding:8px 5px 20px;scrollbar-width:none}button{flex:0 0 calc((100% - 64px)/5);background:#222;border:0;color:white;padding:0;border-radius:6px;overflow:hidden;text-align:left}img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}span{display:block;padding:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}[data-selected]{outline:4px solid white;outline-offset:2px}small{color:#aaa}</style><main><header><strong>NETFLIX</strong><small>ReyTV · Esc: catálogo original</small></header></main>';
+ root.innerHTML='<style>:host{color:white;font:20px Arial}main{height:100%;overflow:auto;box-sizing:border-box;padding:28px 40px;scrollbar-width:none}header{display:flex;gap:24px;align-items:center;margin-bottom:24px;position:sticky;top:-28px;background:#101010;padding:18px 0;z-index:2}strong{color:#e50914;font-size:30px}h2{font-size:22px;margin:12px 5px 0}section{display:flex;gap:16px;overflow:auto;padding:8px 5px 20px;scrollbar-width:none}button{flex:0 0 calc((100% - 64px)/5);background:#222;border:0;color:white;padding:0;border-radius:6px;overflow:hidden;text-align:left}img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}span{display:block;padding:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}[data-selected]{outline:4px solid white;outline-offset:2px}small{color:#aaa}</style><main><header><strong>NETFLIX</strong><small>ReyTV · F9: alternar interfaz</small></header></main>';
  const main=root.querySelector('main');
  rows.forEach((items,i)=>{const section=document.createElement('section');if(items.heading){const h=document.createElement('h2');h.textContent=items.heading;main.append(h);}items.forEach((item,j)=>{const b=document.createElement('button');b.dataset.r=i;b.dataset.c=j;const im=document.createElement('img');im.src=item.src;im.alt=item.title;b.append(im);if(item.title){const label=document.createElement('span');label.textContent=item.title;b.append(label);}b.onclick=()=>activate(item);section.append(b);});main.append(section);});
  document.body.append(host);r=c=0;paint();
  }
  addEventListener('keydown',e=>{
- if(!host||!eligible()||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==='F9'){e.preventDefault();e.stopImmediatePropagation();if(host){disabled=true;close();}else{disabled=false;render();if(!host)alert('ReyTV: '+collect().length+' filas disponibles');}return;}
+ if(!host||e.ctrlKey||e.altKey||e.metaKey)return;
  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','F6'].includes(e.key))return;
  e.preventDefault();e.stopImmediatePropagation();
  if(e.key==='Escape'){disabled=true;close();return;}
@@ -464,7 +465,7 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
  if(e.key==='ArrowDown')r=Math.min(rows.length-1,r+1);
  c=Math.min(c,rows[r].length-1);paint();
  },true);
- setInterval(()=>{if(url!==location.href){close();url=location.href;disabled=false;}if(!eligible()){close();return;}if(!host&&!disabled)render();},1500);
+ setInterval(()=>{if(url!==location.href){close();url=location.href;disabled=false;}if(!eligible()){if(!host)return;if(!/^\/browse(?:\/|$)/.test(location.pathname))close();return;}if(!host&&!disabled)render();},1500);
 })();
 
 /* Local developer inspector: no storage, cookies, scripts or network requests. */
