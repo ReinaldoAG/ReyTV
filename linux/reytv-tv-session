@@ -34,6 +34,14 @@ fi
 exec >>"$STATE/tv-session.log" 2>&1
 printf "\n=== Sesion TV 1.0.0: %s ===\n" "$(date -Is)"
 if [[ -f "$STATE/pending/recover" ]]; then bash "$STATE/pending/recover" --recover; fi
+# Un enlace estable para la extensión opcional, incluso al actualizar Beta.
+# No toca el perfil de Chrome ni sustituye directorios que el usuario creó.
+if [[ -n "${REYTV_SLOT:-}" && -d "$APP/experience" ]]; then
+  extension_link="$HOME/.local/share/reytv-channels/beta/experience"
+  if [[ -L "$extension_link" || ! -e "$extension_link" ]]; then
+    ln -sfn "$APP/experience" "$extension_link"
+  fi
+fi
 [ -s "$APP/index.html" ] && [ -s "$BIN/reytv-server.py" ] || { echo "Falta la instalación de ReyTV."; exit 1; }
 browser=''
 for name in google-chrome-stable google-chrome chromium chromium-browser; do
