@@ -65,6 +65,7 @@ jobs:
           python3 tests/test_tv_settings_browser.py
           python3 tests/test_living_room.py
           python3 tests/test_experience.py --installed
+          python3 tests/test_experience_integration.py
       - name: Navegación de mouse sobre aplicaciones externas X11
         run: |
           sudo apt-get update -qq
