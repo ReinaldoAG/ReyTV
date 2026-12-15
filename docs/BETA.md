@@ -50,8 +50,8 @@ El mismo perfil Beta conserva la extensión descomprimida; después de actualiza
 
 Se incorpora un botón **Extensiones** al panel flotante X11 de las aplicaciones externas (Netflix, YouTube y otros sitios). Al mover el mouse hasta la esquina superior derecha aparecen Atrás, Inicio, Teclado, Controles y el nuevo botón textual **Extensiones**. No se muestra en Inicio de ReyTV. También se puede abrir con **F7** usando el teclado físico, siempre que el modo TV Beta esté activo.
 
-- El botón abre `chrome://extensions/` en Chrome con el **perfil Beta actual**. Chrome en modo kiosco puede abrir una ventana o pestaña adicional. ReyTV no lee ni modifica datos privados de las extensiones; Netflix mantiene sus cookies en el perfil.
-- Para salir del administrador, pulsa **Inicio** en la barra flotante o **F8** para regresar al menú de ReyTV. Si quieres volver a Netflix, ábrelo de nuevo desde ReyTV. No se garantiza alternar a la ventana anterior en Chrome kiosco; no uses Atrás suponiendo que cerrará el administrador.
+- El botón abre `chrome://extensions/` en Chrome con el **perfil Beta actual**. Chrome en modo kiosco puede abrir una ventana adicional. ReyTV no lee ni modifica datos privados de las extensiones; Netflix permanece abierto en su ventana original.
+- **Atrás** en la barra flotante solicita a Openbox que reactive la ventana original de Netflix mediante el protocolo X11 EWMH. El botón **Extensiones** permite volver a la ventana del administrador. **Inicio** o **F8** siguen devolviendo al menú de ReyTV. La conmutación entre ventanas debe validarse todavía en Google Chrome oficial del Chromebox.
 - Desde Chrome puedes comprobar si ReyTV Experience aparece activada, actualizarla con el icono recargar y abrir Detalles para revisar su acceso a Netflix. Ese control de permisos permanece en manos de Chrome.
 - La barra usa F7 solo en la sesión de Beta. El canal Estable, su perfil y sus controles no se modifican. El atajo original F8 (Inicio) y F9 (Volumen) siguen igual.
 - El panel sigue oculto salvo cuando el puntero está en la esquina; de ese modo no tapa permanentemente la página ni intercepta sus clics.
