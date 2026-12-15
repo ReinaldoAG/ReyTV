@@ -8,6 +8,7 @@ on:
       - "channel.json"
       - "experience/**"
       - "tests/*.sh"
+      - "tests/check_beta_package.py"
       - "iso/build.sh"
       - "linux/reytv-launch"
       - "linux/install-reytv.sh"

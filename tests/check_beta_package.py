@@ -15,10 +15,10 @@ with tempfile.TemporaryDirectory() as tmp:
         manager.REFS = dict(manager.REFS, beta=manager.git(".", "branch", "--show-current").decode().strip())
     sha = manager.fetch(repo, "beta")
     info = manager.inspect(repo, "beta", sha)
-    assert sha == os.getenv("GITHUB_SHA", sha) and info["version"] == "1.0.0-beta.6", info
+    assert sha == os.getenv("GITHUB_SHA", sha) and info["version"] == json.loads(Path("channel.json").read_text())["version"], info
     revision = manager.fetch(repo, "beta", info["sha"])
     package = manager.stage(repo, "beta", revision)
     assert manager.valid("beta", package)
     manifest = manager.path("beta", revision) / "experience/manifest.json"
-    assert json.loads(manifest.read_text())["version"] == "1.0.4"
+    assert manifest.read_bytes() == Path("experience/manifest.json").read_bytes()
     print("Consulta, descarga e integridad OK", manager.REFS["beta"], info, len(package["hashes"]))

@@ -145,6 +145,17 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmpdir:
     check("Inicio")
     for text in ["Series", "Películas", "Juegos", "Novedades populares", "Mi Netflix", "Buscar", "Perfil"]:
         step("Right", text)
+    focus.evaluate("""el=>{
+        el.className='account-dropdown-button';
+        el.onmouseover=()=>el.insertAdjacentHTML('afterend',
+          '<div role="menu" style="position:fixed;right:30px;background:black"><button>Idioma</button><button>Ayuda</button></div>');
+        el.onmouseout=()=>document.querySelector('[role=menu]')?.remove();
+    }""")
+    press("Enter")
+    check("Idioma")
+    step("Right", "Ayuda")
+    press("Escape")
+    check("Perfil")
     press("ArrowDown")
     step("Down", "/title/0-1")
     for i in range(2, 10):
@@ -187,6 +198,35 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmpdir:
     press("ArrowRight")
     assert not focus.count()
     page.close()
+    # Sin destacado, la primera fila se conecta directamente al menú.
+    for width,height in [(1280,720),(1920,1080)]:
+        page = open_page(ctx)
+        page.set_viewport_size({"width":width, "height":height})
+        page.locator(".billboard").evaluate("e=>e.remove()")
+        page.locator(".native").first.evaluate("""e=>e.querySelectorAll('a').forEach((a,i)=>{
+          a.parentElement.tabIndex=-1;
+          a.href='/browse?jbv='+i;
+        })""")
+        press = page.keyboard.press
+        focus = page.locator("[data-reytv-focus]")
+        step("Right", "Norte")
+        press("ArrowUp")
+        assert focus.evaluate("e=>!!e.closest('header')")
+        step("Down", "Norte")
+        for name in ["El viaje", "Planeta rojo", "Océano", "La isla"]:
+            step("Right", name)
+        assert page.evaluate("document.documentElement.scrollWidth===innerWidth")
+        # Un control de Netflix sin respuesta no debe bloquear la fila.
+        step("Down", "/title/1-4")
+        page.locator(".handleNext").first.evaluate("e=>e.onclick=()=>{}")
+        press("ArrowRight")
+        page.wait_for_timeout(1600)
+        press("F6")
+        assert "sin títulos nuevos" in page.inner_text("body")
+        step("Left", "/title/1-3")
+        page.mouse.click(10,10)
+        assert not focus.count()
+        page.close()
     assert not errors, errors
     ctx.close()
 print("Netflix TV 1360 × 768 OK", "MV3 y reinicio" if INSTALLED else "scripts")

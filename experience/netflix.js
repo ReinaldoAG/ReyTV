@@ -39,7 +39,7 @@ const catalog = {
 // resolviendo espacialmente las pantallas que no podemos clasificar.
 catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
                        select,reset,showHint,typing,current,stats}) => {
-  const ROW='.lolomoRow,[data-uia="lolomo-row"],[data-uia="row"],.slider,[data-uia="slider"],[aria-roledescription="carousel"]';
+  const ROW='.lolomoRow,[data-uia="lolomo-row"],[data-uia="row"],.slider,[data-uia="slider"],[aria-roledescription="carousel"],[aria-roledescription="carrusel"],[data-uia="carousel"],[data-testid="carousel"]';
   const CARD='.slider-item,.title-card,.title-card-container,[data-uia*="title-card"],[data-testid*="title-card"],[data-uia="video-card"]';
   const ACTION='a[href],button,[role="button"],[role="link"],[role="menuitem"],[tabindex],.searchTab,.account-dropdown-button,.sub-menu-link';
   const MENU='.pinning-header,.main-header,header,nav,[role="navigation"]';
@@ -74,6 +74,7 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
   frame.setAttribute('aria-hidden','true');
   frame.style.cssText='position:fixed;pointer-events:none;z-index:2147483646;box-sizing:border-box;border:4px solid white;border-radius:8px;box-shadow:0 0 0 2px #0009';
   let rows=null, cache=new WeakMap(), memory=new WeakMap(), last=null, targetX=null;
+  let hoverTrigger=null;
   let pending=null, reason='', motion='reposo', url=location.href, raf=0;
   const observer=new MutationObserver(changes=>{
     if(url!==location.href){leave();return;}
@@ -94,14 +95,15 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
     document.querySelectorAll('[data-reytv-native]').forEach(el=>el.removeAttribute('data-reytv-native'));
     document.body?.removeAttribute('data-reytv-tv');
     style.remove();
-    rows=last=targetX=null;
+    rows=last=targetX=hoverTrigger=null;
     memory=new WeakMap();
     cache=new WeakMap();
     url=location.href;
   }
+  addEventListener('pointerdown',()=>{hoverTrigger=null;},true);
   addEventListener('pagehide',leave);
   addEventListener('popstate',leave);
-  window.navigation?.addEventListener('currententrychange',leave);
+  window.navigation?.addEventListener('currententrychange',()=>{if(url!==location.href)leave();});
   function start(){
     if(location.href!==url)leave();
     if(style.isConnected)return;
@@ -161,7 +163,8 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
     const list=new Set();
     for(const n of nodes){
       if(n.closest(PREV+','+NEXT))continue;
-      const el=n.matches(ACTION)?n:n.querySelector('a[href],button,[role=button],[role=link]')||
+      const primary='a[href],button,[role=button],[role=link]';
+      const el=n.matches(primary)?n:n.querySelector(primary)||
         n.querySelector('[tabindex],.title-card,[onclick]')||n;
       if(!el.classList.contains('slider-item')||el.matches(ACTION)||el.onclick)list.add(el);
     }
@@ -172,7 +175,9 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
   function viewport(row){
     const r=rect(row),css=getComputedStyle(row);
     const inset=row.querySelector('.handle')?parseFloat(css.paddingLeft):0;
-    return [Math.max(0,r.left+inset),Math.min(innerWidth,r.right-inset)];
+    const track=row.querySelector('.sliderContent');
+    const clip=track&&/auto|scroll|hidden|clip/.test(getComputedStyle(track).overflowX)?rect(track):r;
+    return [Math.max(0,r.left+inset,clip.left),Math.min(innerWidth,r.right-inset,clip.right)];
   }
   function shown(row){
     const [left,right]=viewport(row);
@@ -210,7 +215,8 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
     return items.find(el=>identity(el)===memory.get(row))||closest(items,targetX??0);
   }
   function restore(){
-    if(last?.isConnected&&remembered(last))choose(remembered(last),true);
+    const item=last?.isConnected&&remembered(last);
+    if(item)choose(item,true);
     else reset();
   }
   function controls(selector){
@@ -299,6 +305,7 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
     if(control&&!control.closest(':disabled,[aria-disabled=true],.disabled,[hidden]')){
       advance=()=>control.click();
     }else if(adjacent&&!control){
+      // Sin botones, desplazar sólo el área que recorta la pista transformada.
       for(let p=el.parentElement;p&&row.contains(p);p=p.parentElement){
         if(p.scrollWidth<=p.clientWidth+1||!/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowX))continue;
         const r=rect(adjacent),box=rect(p);
@@ -329,7 +336,7 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
     const dir=key==='ArrowLeft'||key==='ArrowUp'?-1:1;
     const across=key==='ArrowLeft'||key==='ArrowRight';
     reason='';
-    if(!scope&&row){
+    if(!scope&&row&&groups().includes(row)){
       if(across)horizontal(row,dir);
       else vertical(row,dir);
     }else if(!scope&&el.closest(MENU+','+HERO)&&groups().length){
@@ -352,10 +359,12 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
     if(!current())choose(scope?firstVisible(entries(scope))?.el:initial());
     const el=current(),row=el?.closest(ROW),list=groups();
     const zone=!el?'sin selección':el.closest(PROFILE)?'perfiles':scope?'diálogo o submenú':
+      el.matches('.searchTab,[aria-label*="buscar" i],[aria-label*="search" i],a[href^="/search"]')?'búsqueda':
+      location.pathname.startsWith('/title/')?'ficha':
       row?'catálogo':el.closest(MENU)?'menú':el.closest(HERO)?'destacado':
       location.pathname.startsWith('/search')?'búsqueda':'espacial';
     const version=globalThis.chrome?.runtime?.getManifest?.().version||'1.0.4';
-    const count=list.reduce((total,r)=>total+cards(r).length,0);
+    const count=list.length?list.reduce((total,r)=>total+cards(r).length,0):document.querySelectorAll(CARD).length;
     const info=row?' · fila '+(list.indexOf(row)+1)+' · posición '+(cards(row).indexOf(el)+1):'';
     const empty=el?'':' · No se detectaron tarjetas · DOM '+(stats().total||0)+' · ocultos '+(stats().hidden||0)+' · tapados '+(stats().covered||0);
     showHint('ReyTV Experience activa · '+version+' · '+innerWidth+' × '+innerHeight+
@@ -373,10 +382,34 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
   }
   let lastMove=-Infinity;
   function key(e){
+    if(e.key==='Escape'&&hoverTrigger){
+      const trigger=hoverTrigger;
+      hoverTrigger=null;
+      trigger.dispatchEvent(new MouseEvent('mouseout',{bubbles:true,relatedTarget:document.body}));
+      if(usable(trigger))choose(trigger);
+      return consume(e);
+    }
     if(e.key==='F6'){start();diagnose();return consume(e);}
     if(e.key==='Enter'&&current()){
       const scope=overlay();
       if(e.repeat||(scope&&!scope.contains(current())))return consume(e);
+      const trigger=current().closest('.account-dropdown-button');
+      if(trigger&&!scope){
+        // React puede abrir este menú exclusivamente al entrar el puntero.
+        trigger.dispatchEvent(new MouseEvent('mouseover',{bubbles:true,relatedTarget:document.body}));
+        const popup=overlay();
+        if(popup){
+          hoverTrigger=trigger;
+          choose(firstVisible(entries(popup))?.el);
+          return consume(e);
+        }
+      }
+      hoverTrigger=null;
+      const row=current()?.closest(ROW);
+      if(!usable(current())||(row&&!scope&&!shown(row).includes(current()))){
+        reset();
+        return consume(e);
+      }
     }
     if(!arrows.includes(e.key))return false;
     if(e.repeat&&performance.now()-lastMove<90)return consume(e);
