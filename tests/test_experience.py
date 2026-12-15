@@ -80,5 +80,42 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     profile.locator("#password").focus()
     assert profile_key("ArrowLeft"),"No capturar flechas en contraseñas"
     profile.close()
+
+    # Netflix 2026 puede renderizar tarjetas con botones y nombres cambiantes,
+    # sin las clases legacy ".title-card" ni enlaces "/watch/".
+    modern=context.new_page()
+    modern_html=(
+        '<header><a href="/browse" id="topnav" style="display:inline-block;width:100px;height:36px">Menú</a></header>'
+        '<main><button id="posterA" style="width:180px;height:110px"><img alt="Película A" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E"></button>'
+        '<button id="posterB" style="width:180px;height:110px"><img alt="Película B" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E"></button></main>'
+    )
+    modern.route("**/*",lambda r:r.fulfill(body=modern_html,content_type="text/html"))
+    modern.goto("https://www.netflix.com/browse")
+    if not installed:
+        modern.add_script_tag(path=str(EXT/"netflix.js"))
+        modern.add_script_tag(path=str(EXT/"catalog.js"))
+    def modern_key(key):
+        return modern.evaluate("""key=>document.activeElement.dispatchEvent(
+            new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}))""",key)
+    assert not modern_key("ArrowRight")
+    assert modern.locator("[data-reytv-focus]").get_attribute("id")=="posterB"
+    assert not modern_key("Escape")
+    assert not modern_key("F6")
+    assert modern.locator("#remote-check").count()==0
+    assert "ReyTV Experience activa" in modern.locator("body").inner_text()
+    assert modern.locator("[data-reytv-focus]").get_attribute("id")=="posterA"
+    modern.close()
+
+    # F6 distingue "extensión activa sin tarjetas" de extensión no cargada.
+    empty=context.new_page()
+    empty.route("**/*",lambda r:r.fulfill(body="<p>Catálogo vacío</p>",content_type="text/html"))
+    empty.goto("https://www.netflix.com/browse")
+    if not installed:
+        empty.add_script_tag(path=str(EXT/"netflix.js"))
+        empty.add_script_tag(path=str(EXT/"catalog.js"))
+    assert not empty.evaluate("""()=>document.dispatchEvent(
+        new KeyboardEvent('keydown',{key:'F6',bubbles:true,cancelable:true}))""")
+    assert "No se detectaron tarjetas" in empty.locator("body").inner_text()
+    empty.close()
     context.close()
 print("Catálogos y exclusión de credenciales OK", "MV3" if installed else "scripts")
