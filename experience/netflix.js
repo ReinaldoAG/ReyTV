@@ -39,8 +39,8 @@ const catalog = {
 // resolviendo espacialmente las pantallas que no podemos clasificar.
 catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
                        select,reset,showHint,typing,current,stats}) => {
-  const ROW='.lolomoRow,[data-uia="lolomo-row"],[data-uia="row"],.slider,[data-uia="slider"],[aria-roledescription="carousel"],[aria-roledescription="carrusel"],[data-uia="carousel"],[data-testid="carousel"]';
-  const CARD='.slider-item,.title-card,.title-card-container,[data-uia*="title-card"],[data-testid*="title-card"],[data-uia="video-card"]';
+  const ROW='section[data-uia^="carousel-row-section"],section.carousel-row,.lolomoRow,[data-uia="lolomo-row"],[data-uia="row"],.slider,[data-uia="slider"],[aria-roledescription="carousel"],[aria-roledescription="carrusel"],[data-uia="carousel"],[data-testid="carousel"]';
+  const CARD='a[data-uia="standard-card"],a[data-uia="progress-card"],.slider-item,.title-card,.title-card-container,[data-uia*="title-card"],[data-testid*="title-card"],[data-uia="video-card"]';
   const ACTION='a[href],button,[role="button"],[role="link"],[role="menuitem"],[tabindex],.searchTab,.account-dropdown-button,.sub-menu-link';
   const MENU='.pinning-header,.main-header,header,nav,[role="navigation"]';
   const HERO='.billboard-row,.billboard,.billboard-motion,[data-uia="billboard"]';
@@ -428,18 +428,17 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
  function close(){host?.remove();host=root=null;}
  function collect(){
  const groups=[];
- for(const img of [...document.images].slice(0,1800)){
- const b=img.getBoundingClientRect(),src=img.currentSrc||img.src;
- if(!src||b.width<95||b.height<50||b.width/b.height<1.2||b.width/b.height>2.6||b.width>innerWidth*.55)continue;
- let a=img.closest('a[href],button,[role=button],[role=link],[tabindex]');
- if(!a){for(let p=img.parentElement,i=0;p&&i<5;p=p.parentElement,i++){if(getComputedStyle(p).cursor==='pointer'){a=p;break;}}}
- if(!a||a.closest('header,nav,[role=dialog]'))continue;
- const y=b.top+scrollY;
- let g=groups.find(x=>Math.abs(x.y-y)<35);
- if(!g){g={y,items:[]};groups.push(g);}
- if(!g.items.some(x=>x.a===a||x.src===src))g.items.push({a,src,x:b.left,title:img.alt||a.getAttribute('aria-label')||''});
+ for(const row of document.querySelectorAll('section[data-uia^="carousel-row-section"],section.carousel-row')){
+   const items=[];
+   for(const a of row.querySelectorAll('a[data-uia="standard-card"],a[data-uia="progress-card"],a[data-uia$="-card"]')){
+     const img=a.querySelector('img');
+     const src=img?.currentSrc||img?.src;
+     if(!src||items.some(x=>x.a===a))continue;
+     items.push({a,src,title:img.alt||a.getAttribute('aria-label')||''});
+   }
+   if(items.length){items.heading=row.querySelector('h2')?.textContent?.trim()||'';groups.push(items);}
  }
- return groups.sort((a,b)=>a.y-b.y).filter(g=>g.items.length>=2).map(g=>g.items.sort((a,b)=>a.x-b.x));
+ return groups;
  }
  function paint(){root.querySelector('[data-selected]')?.removeAttribute('data-selected');const el=root.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');if(el){el.setAttribute('data-selected','');el.scrollIntoView({block:'nearest',inline:'nearest'});}}
  function activate(item){disabled=true;close();if(item?.a.isConnected)item.a.click();}
@@ -447,9 +446,9 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
  rows=collect();if(!rows.length)return;
  host=document.createElement('div');host.id='reytv-native-catalog';host.style.cssText='position:fixed;inset:0;z-index:2147483645;background:#101010';
  root=host.attachShadow({mode:'open'});
- root.innerHTML='<style>:host{color:white;font:20px Arial}main{height:100%;overflow:auto;box-sizing:border-box;padding:28px 40px}header{display:flex;gap:24px;align-items:center;margin-bottom:24px}strong{color:#e50914;font-size:30px}section{display:flex;gap:16px;overflow:auto;padding:8px 5px 20px;scrollbar-width:none}button{flex:0 0 calc((100% - 64px)/5);background:#222;border:0;color:white;padding:0;border-radius:6px;overflow:hidden;text-align:left}img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}span{display:block;padding:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}[data-selected]{outline:4px solid white;outline-offset:2px}small{color:#aaa}</style><main><header><strong>NETFLIX</strong><small>ReyTV · Esc: catálogo original</small></header></main>';
+ root.innerHTML='<style>:host{color:white;font:20px Arial}main{height:100%;overflow:auto;box-sizing:border-box;padding:28px 40px}header{display:flex;gap:24px;align-items:center;margin-bottom:24px}strong{color:#e50914;font-size:30px}h2{font-size:22px;margin:12px 5px 0}section{display:flex;gap:16px;overflow:auto;padding:8px 5px 20px;scrollbar-width:none}button{flex:0 0 calc((100% - 64px)/5);background:#222;border:0;color:white;padding:0;border-radius:6px;overflow:hidden;text-align:left}img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}span{display:block;padding:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}[data-selected]{outline:4px solid white;outline-offset:2px}small{color:#aaa}</style><main><header><strong>NETFLIX</strong><small>ReyTV · Esc: catálogo original</small></header></main>';
  const main=root.querySelector('main');
- rows.forEach((items,i)=>{const section=document.createElement('section');items.forEach((item,j)=>{const b=document.createElement('button');b.dataset.r=i;b.dataset.c=j;const im=document.createElement('img');im.src=item.src;im.alt=item.title;b.append(im);if(item.title){const label=document.createElement('span');label.textContent=item.title;b.append(label);}b.onclick=()=>activate(item);section.append(b);});main.append(section);});
+ rows.forEach((items,i)=>{const section=document.createElement('section');if(items.heading){const h=document.createElement('h2');h.textContent=items.heading;main.append(h);}items.forEach((item,j)=>{const b=document.createElement('button');b.dataset.r=i;b.dataset.c=j;const im=document.createElement('img');im.src=item.src;im.alt=item.title;b.append(im);if(item.title){const label=document.createElement('span');label.textContent=item.title;b.append(label);}b.onclick=()=>activate(item);section.append(b);});main.append(section);});
  document.body.append(host);r=c=0;paint();
  }
  addEventListener('keydown',e=>{
