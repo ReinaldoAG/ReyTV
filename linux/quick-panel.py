@@ -18,21 +18,48 @@ def _installed_extensions():
             try:
                 data=json.loads((folder/filename).read_text(encoding="utf-8"))
                 values=data.get("extensions",{}).get("settings",{})
-                if isinstance(values,dict):settings.update(values)
+                if isinstance(values,dict):
+                    for ext_id,entry in values.items():
+                        if isinstance(entry,dict):
+                            settings.setdefault(ext_id,{}).update(entry)
             except (OSError,ValueError,TypeError,AttributeError):
                 continue
     result=[]
     for ext_id,details in settings.items():
         if not isinstance(details,dict) or not isinstance(ext_id,str):continue
         manifest=details.get("manifest")
+        # Chrome puede guardar solo la ruta de una extensión descomprimida.
+        # Leer manifiestos únicamente de los paquetes propios de ReyTV Beta.
+        if not isinstance(manifest,dict) or not manifest.get("name"):
+            try:
+                raw=details.get("path")
+                if not isinstance(raw,str):continue
+                base=Path(os.environ.get("REYTV_SLOT") or
+                          (Path.home()/".local/share/reytv-channels/beta")).resolve()
+                if base.name!="beta":base=base.parent
+                candidate=Path(raw).expanduser().resolve()
+                if not candidate.is_relative_to(base) or candidate.name not in ("experience","experience-local"):continue
+                source=candidate/"manifest.json"
+                if not source.resolve().is_relative_to(base) or source.stat().st_size>131072:continue
+                manifest=json.loads(source.read_text(encoding="utf-8"))
+            except (OSError,ValueError,TypeError,AttributeError):
+                continue
         if not isinstance(manifest,dict):continue
         name=manifest.get("name")
         version=manifest.get("version","")
         if not isinstance(name,str) or not name or name.startswith("__MSG_"):continue
         state=details.get("state")
-        status="Activa" if state==1 else "Desactivada" if state==0 else "Estado desconocido"
+        disabled=details.get("disable_reasons")
+        status="Desactivada" if state==0 or disabled else "Activa" if state==1 else "Estado desconocido"
         result.append((name[:64],str(version)[:22],status))
-    return sorted(result,key=lambda r:(r[2]!="Activa",r[0].casefold()))[:100]
+    if not any(row[0]=="ReyTV Experience" for row in result):
+        try:
+            slot=Path(os.environ["REYTV_SLOT"])
+            bundled=json.loads((slot/"experience/manifest.json").read_text(encoding="utf-8"))
+            result.append(("ReyTV Experience (paquete)",str(bundled["version"]),"Registro no detectado"))
+        except (KeyError,OSError,ValueError,TypeError):
+            pass
+    return sorted(result,key=lambda r:(not r[0].startswith("ReyTV Experience"),r[2]!="Activa",r[0].casefold()))[:100]
 
 
 def _extensions_panel():
