@@ -48,6 +48,15 @@ for name in google-chrome-stable google-chrome chromium chromium-browser; do
   if command -v "$name" >/dev/null; then browser=$(command -v "$name"); break; fi
 done
 [ -n "$browser" ] || exit 1
+# Acceso gráfico opcional a la extensión en el perfil Beta.
+# Chrome oficial requiere activar manualmente las extensiones descomprimidas.
+if [[ -n "${REYTV_SLOT:-}" ]]; then
+  desktop_dir="$DATA/applications"
+  if mkdir -p "$desktop_dir"; then
+    printf '[Desktop Entry]\nType=Application\nName=Configurar ReyTV Experience (Beta)\nExec="%s" "--user-data-dir=%s" chrome://extensions/\nTerminal=false\nIcon=applications-multimedia\nCategories=Settings;\n' \
+      "$browser" "$PROFILE" > "$desktop_dir/reytv-experience-beta.desktop" || true
+  fi
+fi
 # Opt-in del dueño: solo este perfil TV evita el llavero del escritorio.
 browser_options=()
 if [ -f "$KEYRING_PREF" ]; then
