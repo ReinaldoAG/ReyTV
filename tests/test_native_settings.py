@@ -49,6 +49,46 @@ class NativeTests(unittest.TestCase):
             with self.assertRaises(mod.NativeError):
                 mod.act("wifi_connect", {"ssid": "Home", "password": "MySecretPwd"})
 
+    def test_bluetooth_remembers_trust_bond_and_connected_separately(self):
+        addr="AA:BB:CC:DD:EE:FF"
+        def fake(command, timeout=12):
+            if command[1]=="show":
+                return "Controller AA:AA:AA:AA:AA:AA\n    Powered: yes\n"
+            if command[1]=="devices":
+                return f"Device {addr} BD Remote Control\n"
+            if command[1]=="info":
+                return f"Device {addr}\n    Connected: yes\n    Paired: no\n    Bonded: no\n    Trusted: yes\n    ServicesResolved: yes\n"
+            raise AssertionError(command)
+        with patch.object(mod.shutil,"which",return_value="/usr/bin/bluetoothctl"), patch.object(mod,"_run",side_effect=fake):
+            result=mod.bluetooth_status()
+        self.assertTrue(result["enabled"])
+        remote=result["devices"][0]
+        self.assertTrue(remote["connected"])
+        self.assertFalse(remote["paired"])
+        self.assertFalse(remote["bonded"])
+        self.assertTrue(remote["trusted"])
+        self.assertTrue(remote["services_resolved"])
+
+    def test_bluetooth_independent_actions_do_not_change_blueZ_security(self):
+        addr="AA:BB:CC:DD:EE:FF"
+        with patch.object(mod,"_run",return_value="OK") as run:
+            for action,command,timeout in [
+                ("bt_connect","connect",24),
+                ("bt_trust","trust",8),
+                ("bt_untrust","untrust",8),
+                ("bt_forget","remove",12)
+            ]:
+                mod.act(action,{"address":addr})
+                run.assert_called_with(["bluetoothctl",command,addr],timeout)
+            self.assertEqual(run.call_count,4)
+        with patch.object(mod,"_run") as run:
+            for bad in (";rm -rf /", "1", "AA:BB:CC:DD:EE:FF\n"):
+                with self.assertRaises(mod.NativeError):
+                    mod.act("bt_trust",{"address":bad})
+            with self.assertRaises(mod.NativeError):
+                mod.act("bt_forget",{"address":addr,"force":True})
+            run.assert_not_called()
+
     def test_audio_outputs(self):
         listing='[{"name":"alsa.hdmi","description":"TV"},{"name":"--bad"}]'
         with patch.object(mod,"_run",side_effect=[listing,"alsa.hdmi\n",listing,"alsa.hdmi\n",""]) as run:
