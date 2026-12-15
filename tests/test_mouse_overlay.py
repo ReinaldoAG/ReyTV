@@ -33,7 +33,7 @@ def show_toolbar(page, expected_width=132):
     win=wait_until(page,overlay_id)
     info=cmd("xdotool","getwindowgeometry","--shell",win)
     geo=dict(line.split("=",1) for line in info.splitlines() if "=" in line)
-    assert int(geo["X"])>1100 and 0<=int(geo["Y"])<50, geo
+    assert int(geo["X"])==1280-expected_width-14 and 0<=int(geo["Y"])<50, geo
     assert int(geo["WIDTH"])==expected_width, geo
     return win
 
