@@ -28,33 +28,62 @@
   function blockingDialog(){
     return document.querySelector('dialog[open],[aria-modal=true]:not([aria-hidden=true]),[role=dialog]:not([hidden]):not([aria-hidden=true])');
   }
+  // Adaptación de cortesía para cambios en el DOM de Netflix. Otros servicios
+  // mantienen únicamente sus selectores específicos y la activación F6.
   function entries(){
     const modal=blockingDialog();
-    // En el selector de perfiles de Netflix, la pantalla puede ser un diálogo.
-    // En otras ventanas modales, no secuestrar el teclado.
     const profileGate=!!document.querySelector('.profiles-gate-container,.profile-gate,[data-uia="profile-gate"]');
     if(modal && !(catalog.profiles && profileGate))return [];
+    const selectors=catalog.autoStart
+      ? catalog.links+',a[href],button:not([disabled]),[role="button"],[role="link"],[tabindex="0"],[data-uia*="title-card"],[data-testid*="title-card"],[class*="title-card"],[class*="titleCard"]'
+      : catalog.links;
     const results=[],seen=new Set();
-    for(const item of document.querySelectorAll(catalog.links)){
-      const el=item.matches('a[href],button,[role="button"],[tabindex]')?item:
-               item.closest('a[href],button,[role="button"],[tabindex]')||item;
-      if(seen.has(el)||!el.isConnected||el.closest('[inert],[aria-hidden="true"],form'))continue;
+    // Los catálogos grandes pueden contener cientos de títulos fuera de pantalla.
+    // El límite evita ralentizar el Chromebox cuando se mantiene pulsada una flecha.
+    const nodes=document.querySelectorAll(selectors);
+    for(let i=0;i<Math.min(nodes.length,850);i++){
+      const node=nodes[i];
+      const el=node.matches('a[href],button,[role="button"],[role="link"],[tabindex]')
+        ? node : node.closest('a[href],button,[role="button"],[role="link"],[tabindex]')||node;
+      if(seen.has(el)||!el.isConnected||el.closest('[inert],[aria-hidden="true"],form')||
+         el.matches('input,textarea,select,[contenteditable],[disabled],[aria-disabled="true"]'))continue;
       if(modal&&!modal.contains(el))continue;
       if(el.matches('a[href]')&&el.origin!==location.origin)continue;
-      if(el.matches('input,textarea,select,[contenteditable]'))continue;
       if(!el.checkVisibility({visibilityProperty:true,opacityProperty:true}))continue;
       const r=el.getBoundingClientRect();
-      if(r.width<24||r.height<20||r.bottom< -innerHeight||r.top>innerHeight*2||
-         r.right< -innerWidth||r.left>innerWidth*2)continue;
-      const x=r.left+r.width/2, y=r.top+r.height/2;
-      if(x>=0&&x<innerWidth&&y>=0&&y<innerHeight){
+      if(r.width<28||r.height<24||r.bottom< -innerHeight||r.top>innerHeight*2||
+         r.right<0||r.left>=innerWidth)continue;
+      const x=r.left+r.width/2,y=r.top+r.height/2;
+      if(x<0||x>=innerWidth)continue;
+      // Excluir elementos tapados de la pantalla; no penalizar carruseles
+      // cuando la tarjeta visible tiene un overlay decorativo encima.
+      if(y>=0&&y<innerHeight){
         const above=document.elementFromPoint(x,y);
-        if(above&&!el.contains(above)&&!above.contains(el))continue;
+        if(above&&!el.contains(above)&&!above.contains(el)&&
+           !above.closest('[class*="title-card"],[class*="titleCard"],[data-uia*="title-card"]'))continue;
       }
       seen.add(el);
-      results.push({el,x,y});
+      const isCard=!!(
+        el.closest('.title-card,.slider-item,[data-uia*="title-card"],[data-testid*="title-card"],[class*="title-card"],[class*="titleCard"]') ||
+        el.matches('a[href*="/watch/"],a[href*="/title/"]') ||
+        (r.width>=95&&r.height>=60&&el.querySelector('img,picture,video'))
+      );
+      const score=(isCard?12:0)
+        +(el.closest('main,[role="main"],.lolomo')?3:0)
+        -(el.closest('header,nav,[role="navigation"]')?10:0);
+      results.push({el,x,y,score});
     }
     return results;
+  }
+  function firstVisible(items){
+    const visible=items.filter(item=>item.y>=0&&item.y<innerHeight&&item.x>=0&&item.x<innerWidth);
+    if(!visible.length)return null;
+    if(!catalog.autoStart)return visible[0];
+    return visible.reduce((best,item)=>{
+      if(!best||item.score>best.score)return item;
+      if(item.score===best.score&&item.y<best.y)return item;
+      return best;
+    },null);
   }
   function select(el){
     if(!el)return false;
@@ -80,10 +109,10 @@
     if(!outline.isConnected)document.head?.append(outline);
     return true;
   }
-  function showHint(){
+  function showHint(message='ReyTV · Flechas para navegar · Enter para elegir · Esc para salir'){
     clearBadge();
     badge=document.createElement('div');
-    badge.textContent='ReyTV · Flechas para navegar · Enter para elegir · Esc para salir';
+    badge.textContent=message;
     badge.style.cssText='position:fixed;bottom:5%;left:50%;transform:translateX(-50%);padding:12px 22px;border-radius:20px;background:#092129;color:#fff;font:600 17px sans-serif;pointer-events:none;z-index:2147483647';
     document.body.append(badge);
     badgeTimer=setTimeout(()=>{badge?.remove();badge=null;},2400);
@@ -137,8 +166,14 @@
     if(e.key==='Escape'&&current){reset();e.preventDefault();return;}
     if(e.key==='F6'){
       if(current){reset();e.preventDefault();return;}
-      const first=entries().find(item=>item.y>=0&&item.y<innerHeight&&item.x>=0&&item.x<innerWidth);
-      if(first&&select(first.el)){showHint();e.preventDefault();}
+      const list=entries();
+      const first=firstVisible(list);
+      if(first&&select(first.el)){
+        showHint('ReyTV Experience activa · '+list.length+' controles detectados');
+      }else{
+        showHint('ReyTV Experience activa · No se detectaron tarjetas en esta pantalla');
+      }
+      e.preventDefault();
       return;
     }
     if(!current&&!catalog.autoStart)return;
@@ -155,7 +190,7 @@
     let from=list.find(item=>item.el===current);
     if(!from){
       if(!catalog.autoStart)return;
-      const first=list.find(item=>item.y>=0&&item.y<innerHeight&&item.x>=0&&item.x<innerWidth);
+      const first=firstVisible(list);
       if(!first||!select(first.el))return;
       from=first;
       showHint();
