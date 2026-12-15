@@ -405,14 +405,18 @@ def mouse_overlay():
     active_atom=x.XInternAtom(d,b"_NET_ACTIVE_WINDOW",False)
     title_atom=x.XInternAtom(d,b"_NET_WM_NAME",False)
     legacy_atom=x.XInternAtom(d,b"WM_NAME",False)
-    # Captura exclusivamente F9 en la sesión TV. F8 y el rescate siguen en Openbox.
+    # F9 abre controles y F7 abre las extensiones del Chrome activo.
+    # F8 y el rescate siguen asignados a Openbox.
     pid = os.environ.get("REYTV_TV_PID", "")
     controls = os.environ.get("REYTV_CONTROL")=="1" and pid.isdigit() and int(pid)>1
     control_key = x.XKeysymToKeycode(d,x.XStringToKeysym(b"F9"))
-    if controls and control_key:
+    extension_key = x.XKeysymToKeycode(d,x.XStringToKeysym(b"F7"))
+    if controls:
         grab = fn(x,"XGrabKey",I,P,I,C.c_uint,U,I,I,I)
-        for modifiers in (0,2,16,18):  # Bloq Mayús y Bloq Num
-            grab(d,control_key,modifiers,root,False,1,1)
+        for key in (control_key, extension_key):
+            if not key:continue
+            for modifiers in (0,2,16,18):  # Bloq Mayús y Bloq Num
+                grab(d,key,modifiers,root,False,1,1)
     panel = None
     def open_control():
         nonlocal panel
@@ -429,7 +433,7 @@ def mouse_overlay():
             (state/("control."+pid)).touch(mode=0o600)
             os.kill(int(pid),signal.SIGUSR1)
 
-    width,height=(176 if controls else 132),44
+    width,height=(304 if controls else 132),44
     win=x.XCreateSimpleWindow(d,root,0,0,width,height,1,0x839DD0,0x162745)
     attrs=Attributes();attrs.override_redirect=1
     x.XChangeWindowAttributes(d,win,1<<9,C.byref(attrs))
@@ -448,6 +452,7 @@ def mouse_overlay():
     key_open=False;key_mode='lower';key_pressed=None;key_rect=(0,0,820,260);field_y=None
     focus_events=queue.SimpleQueue();mouse_down=False;opened_at=0.0;field_bounds=None
     mapped=False;pressed=None;last_window=0;last_size=None;last_raise=0.0;hover_since=None
+    extension_tab_open=False
     parent=os.getppid()
 
     def prop(window,atom):
@@ -482,7 +487,8 @@ def mouse_overlay():
         x.XSetForeground(d,gc,0x162745)
         x.XFillRectangle(d,win,gc,0,0,width,height)
         x.XSetForeground(d,gc,0x39547B)
-        for xpos in (44,88):x.XDrawLine(d,win,gc,xpos,5,xpos,38)
+        for xpos in ((44,88,132,176) if controls else (44,88)):
+            x.XDrawLine(d,win,gc,xpos,5,xpos,38)
         x.XSetForeground(d,gc,0xEDF5FF)
         for dy in (0,1):
             x.XDrawLine(d,win,gc,14,21+dy,33,21+dy)
@@ -501,20 +507,84 @@ def mouse_overlay():
             x.XDrawLine(d,win,gc,xx,20,xx,22)
             x.XDrawLine(d,win,gc,xx,25,xx,27)
         if controls:
-            x.XDrawLine(d,win,gc,132,5,132,38)
             for y,xpos in ((14,149),(22,159),(30,153)):
                 x.XDrawLine(d,win,gc,144,y,165,y)
                 x.XFillRectangle(d,win,gc,xpos-2,y-2,5,5)
+            # Botón textual comprensible en una TV, oculto fuera de la esquina.
+            x.XSetForeground(d,gc,0x2E6572)
+            x.XFillRectangle(d,win,gc,178,3,123,37)
+            x.XSetForeground(d,gc,0xFFFFFF)
+            label=b"Extensiones"
+            x.XDrawString(d,win,gc,196,27,label,len(label))
         x.XFlush(d)
 
-    def send_keys(home):
-        keys=[b"F8"] if home else [b"Alt_L",b"Left"]
+    def chord(*keys):
+        """Enviar solo atajos fijos al Chrome activo, sin shell ni contenido web."""
         codes=[x.XKeysymToKeycode(d,x.XStringToKeysym(k)) for k in keys]
-        if not all(codes):return
+        if not all(codes):return False
         for code in codes:fake(d,code,True,0)
         for code in reversed(codes):fake(d,code,False,0)
         x.XFlush(d)
+        return True
 
+    def extensions_page():
+        active=browser_window()
+        if not active:return False
+        title=prop(active,title_atom) or prop(active,legacy_atom) or ""
+        return isinstance(title,str) and title.casefold().startswith(("extensions","extensiones"))
+
+    def type_internal_url():
+        """Teclear una URL constante usando el mapa de teclado del equipo.
+        No se consulta portapapeles, cuentas ni datos de otras extensiones.
+        """
+        url="chrome://extensions/"
+        shift=x.XKeysymToKeycode(d,x.XStringToKeysym(b"Shift_L"))
+        altgr=x.XKeysymToKeycode(d,x.XStringToKeysym(b"ISO_Level3_Shift"))
+        events=[]
+        for letter in url:
+            found=None
+            for level in range(4):
+                if level&1 and not shift or level&2 and not altgr:continue
+                for code in range(8,256):
+                    if x.XkbKeycodeToKeysym(d,code,0,level)==ord(letter):
+                        found=(code,level);break
+                if found:break
+            if not found:return False
+            events.append(found)
+        for code,level in events:
+            mods=([altgr] if level&2 else [])+([shift] if level&1 else [])
+            for mod in mods:fake(d,mod,True,0)
+            fake(d,code,True,0);fake(d,code,False,0)
+            for mod in reversed(mods):fake(d,mod,False,0)
+        x.XFlush(d)
+        return True
+
+    def open_extensions():
+        nonlocal extension_tab_open
+        if not browser_window():return
+        if extension_tab_open and extensions_page():
+            chord(b"Control_L",b"w")
+            extension_tab_open=False
+            return
+        # Una pestaña temporal en el mismo perfil del Chrome de Beta.
+        # Netflix permanece abierto en la anterior; cerrar devuelve a él.
+        if not chord(b"Control_L",b"t"):return
+        time.sleep(.2)
+        chord(b"Control_L",b"l")
+        if type_internal_url():
+            chord(b"Return")
+            extension_tab_open=True
+        else:
+            chord(b"Control_L",b"w")
+
+    def send_keys(home):
+        nonlocal extension_tab_open
+        if not home and extension_tab_open and extensions_page():
+            chord(b"Control_L",b"w")
+            extension_tab_open=False
+            return
+        if home:chord(b"F8")
+        else:chord(b"Alt_L",b"Left")
 
     # El monitor solo escucha cambios de foco y estados editables; jamás lee el texto.
     # AT-SPI es opcional. Si no está disponible, el botón Teclado funciona igual.
@@ -702,6 +772,9 @@ def mouse_overlay():
                 if event.type==2 and controls and event.button.button==control_key:
                     hide_keyboard()
                     open_control()
+                elif event.type==2 and controls and event.button.button==extension_key:
+                    hide_keyboard()
+                    open_extensions()
                 elif event.type==12:
                     # XExpose.window ocupa el mismo offset que XButtonEvent.window.
                     if event.button.window==kw and key_open:paint_keyboard()
@@ -709,7 +782,8 @@ def mouse_overlay():
                 elif event.type==4 and event.button.button==1:
                     if event.button.window==kw and key_open:
                         key_pressed=key_at(event.button.x,event.button.y);paint_keyboard()
-                    else:pressed=event.button.x//44 if mapped and active and event.button.window==win else None
+                    else:
+                        pressed=(4 if event.button.x>=176 and controls else event.button.x//44) if mapped and active and event.button.window==win else None
                 elif event.type==5 and event.button.button==1:
                     b=event.button
                     if b.window==kw and key_open:
@@ -717,8 +791,11 @@ def mouse_overlay():
                         if key and key==key_pressed and browser_window()==active:key_event(key)
                         key_pressed=None
                         if key_open:paint_keyboard()
-                    elif pressed is not None and mapped and 0<=b.x<width and 0<=b.y<height and pressed==b.x//44 and browser_window()==active:
-                        if pressed==3 and controls:
+                    elif pressed is not None and mapped and 0<=b.x<width and 0<=b.y<height and pressed==(4 if b.x>=176 and controls else b.x//44) and browser_window()==active:
+                        if pressed==4 and controls:
+                            hide_keyboard()
+                            open_extensions()
+                        elif pressed==3 and controls:
                             hide_keyboard()
                             open_control()
                         elif pressed==2:
