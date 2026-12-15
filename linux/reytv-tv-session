@@ -19,6 +19,13 @@ if [ "${1:-}" = "--exit" ] 2>/dev/null; then
   if [[ "$REYTV_TV_PID" =~ ^[0-9]+$ ]]; then kill -USR2 "$REYTV_TV_PID"; fi
   exit
 fi
+if [[ -n "${REYTV_SLOT:-}" ]]; then
+  APP="$REYTV_SLOT"
+  BIN="$APP/linux"
+  STATE="$REYTV_CHANNEL_STATE"
+  PROFILE="$REYTV_PROFILE"
+  URL="$URL&boot=$REYTV_BOOT"
+fi
 mkdir -p "$STATE" "$PROFILE"
 exec >>"$STATE/tv-session.log" 2>&1
 printf "\n=== Sesion TV 0.3.3: %s ===\n" "$(date -Is)"
@@ -71,12 +78,19 @@ cleanup() {
   for pid in "$server" "$cursor" "$wm"; do
     if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi
   done
+  for pid in "$server" "$cursor" "$wm"; do
+    if [[ -n "$pid" ]]; then wait "$pid" 2>/dev/null || true; fi
+  done
 }
 trap cleanup EXIT
 trap 'want_home=1; terminate_child' USR1
 trap 'want_desktop=1; terminate_child' USR2
 trap 'exit 0' TERM INT HUP
 # Un único backend local; nunca exponerlo en la red.
+if [[ -n "${REYTV_SLOT:-}" ]] && curl -fsS --max-time 1 http://127.0.0.1:18763/api/status >/dev/null 2>&1; then
+  echo 'Puerto ocupado. Evitando conectar con otra sesión.'
+  exit 1
+fi
 if ! curl -fsS --max-time 1 http://127.0.0.1:18763/api/status >/dev/null 2>&1; then
   python3 "$BIN/reytv-server.py" --app-dir "$APP" --state-dir "$STATE" --bin-dir "$BIN" &
   server=$!
@@ -105,6 +119,7 @@ while [ "$want_desktop" = 0 ] && kill -0 "$wm" 2>/dev/null; do
   # Conserva el perfil existente y la misma clave de cifrado. No cambia sandbox ni TLS.
   setsid "$browser" --user-data-dir="$PROFILE" --kiosk --no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-scrollbars --disable-notifications --disable-features=Translate --lang=es --ozone-platform=x11 "${browser_options[@]}" "$URL" &
   child=$!
+  if [[ -n "${REYTV_SLOT:-}" ]]; then printf '%s\n' "$child" > "$STATE/browser.pid"; fi
   wait "$child" || true
   # wait puede interrumpirse por USR1; dar tiempo a guardar cookies.
   terminate_child
@@ -133,5 +148,6 @@ if [ "$want_desktop" = 1 ]; then
   export XDG_SESSION_DESKTOP=lxqt
   export DESKTOP_SESSION=lxqt
   dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION 2>/dev/null || true
+  if [[ -n "${REYTV_SLOT:-}" ]]; then exit 42; fi
   exec startlxqt
 fi

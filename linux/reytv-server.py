@@ -112,7 +112,7 @@ def vaapi_snapshot():
 def browser_profile_health():
     """Indicadores del perfil, sin leer ni devolver cookies o contraseñas."""
     config = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home()/".config"))
-    profile = config/"reytv/chrome-profile"
+    profile = Path(os.environ.get("REYTV_PROFILE") or config/"reytv/chrome-profile")
     basic = (config/"reytv/tv-password-store-basic").is_file()
     cookie_files = (profile/"Default/Network/Cookies", profile/"Default/Cookies")
     return {"profile_writable": profile.is_dir() and os.access(profile, os.W_OK),
@@ -136,6 +136,12 @@ def performance_snapshot():
             "disk":{"percent":round(100*disk.used/disk.total),"free_gib":round(disk.free/1024**3,1)},
             "browser":tv_browser(),"video":vaapi_snapshot(),"zram":zram,
             "session":browser_profile_health()}
+
+
+channels = None
+if os.environ.get("REYTV_SLOT"):
+    sys.path.insert(0, os.environ["REYTV_MANAGER"])
+    import manager as channels
 
 
 class ReyTVServer(ThreadingHTTPServer):
@@ -171,6 +177,12 @@ class ReyTVHandler(BaseHTTPRequestHandler):
             self._send(403, {"error": "Acceso permitido solo desde este dispositivo"})
             return
         path = urlsplit(self.path).path
+        if channels and path == "/channels.js":
+            self._send(200, (channels.BASE/"channels.js").read_bytes(), "application/javascript")
+            return
+        if channels and path == "/api/channels":
+            self._send(200, channels.report())
+            return
         if path == "/api/status":
             self._send(200, {"ready": True, "token": self.server.csrf,
                              "revision": self._current_sha(), "version": self._version(), "full_update": True})
@@ -190,13 +202,18 @@ class ReyTVHandler(BaseHTTPRequestHandler):
             except OSError:
                 self._send(404, {"error": "No se encuentra el menú de ReyTV"})
                 return
+            if channels:
+                html = html.replace(b"<script>", b'<script src="/channels.js"></script><script>', 1)
             self._send(200, html, "text/html; charset=utf-8")
         else:
             self._send(404, {"error": "No encontrado"})
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path not in ("/api/check", "/api/update", "/api/rollback", "/api/native/action", "/api/native/scan"):
+        if channels and path in ("/api/check","/api/update","/api/rollback"):
+            self._send(409, {"error": "Usa el gestor de canales."})
+            return
+        if not (channels and path == "/api/channels") and path not in ("/api/check", "/api/update", "/api/rollback", "/api/native/action", "/api/native/scan"):
             self._send(404, {"error": "Acción desconocida"})
             return
         # Los sitios externos no pueden solicitar una actualización mediante
@@ -212,6 +229,9 @@ class ReyTVHandler(BaseHTTPRequestHandler):
             self._send(409, {"error": "Ya se está realizando otra operación"})
             return
         try:
+            if channels and path == "/api/channels":
+                channels.request(self)
+                return
             if path.startswith("/api/native/"):
                 try:
                     body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
@@ -276,7 +296,7 @@ class ReyTVHandler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             return False
-        return (0 <= length <= 2) if not path.startswith("/api/native/") else (2 <= length <= 2048)
+        return (0 <= length <= 2) if path != "/api/channels" and not path.startswith("/api/native/") else (2 <= length <= 2048)
 
     def _native(self):
         module_path = self.server.bin_dir / "reytv-native.py"
@@ -716,6 +736,43 @@ def main():
                  "--port", str(args.port), "--app-dir", str(args.app_dir),
                  "--state-dir", str(args.state_dir), "--bin-dir", str(args.bin_dir)])
 
+
+def integration_entry():
+    """Solo prepara el acceso de LXQt. HTTP nunca solicita privilegios."""
+    target = Path(os.environ.get("XDG_DATA_HOME") or Path.home()/".local/share")/"applications"
+    target.mkdir(parents=True, exist_ok=True)
+    desktop = target/"reytv-channels.desktop"
+    launcher = str(Path(__file__).resolve()).replace('%','%%').replace('"',r'\"')
+    desktop.write_text("[Desktop Entry]\nType=Application\nName=Integrar canales ReyTV\n"
+                       f'Exec=/usr/bin/python3 "{launcher}" --integrate\n'
+                       "Terminal=false\nIcon=system-software-update\nCategories=System;\n")
+
+
+def integrate():
+    import tempfile
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home()/".local/state")/"reytv"
+    try:
+        sha = (state/"current.sha").read_text().strip()
+        if not re.fullmatch("[a-f0-9]{40}", sha):
+            raise ValueError()
+        with tempfile.TemporaryDirectory() as folder:
+            subprocess.run(["git","-c","fetch.fsckObjects=true","clone","-q","--depth","1",
+                            "-b","main",REPOSITORY,folder],check=True,timeout=100)
+            if subprocess.check_output(["git","-C",folder,"rev-parse","HEAD"],text=True).strip()!=sha:
+                raise ValueError()
+            subprocess.run([sys.executable,"-I",folder+"/channels/install.py"],check=True)
+    except (OSError,ValueError,subprocess.SubprocessError):
+        subprocess.run(["xmessage","-center","Comprueba Internet y actualiza Estable antes de integrar los canales."])
+
+
+if __name__ == "__main__" and sys.argv[1:]==["--integrate"]:
+    integrate()
+    sys.exit()
+if __name__ == "__main__" and "--mouse-overlay" not in sys.argv and not channels:
+    try:
+        integration_entry()
+    except OSError:
+        pass
 
 if __name__ == "__main__":
     main()
