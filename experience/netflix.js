@@ -467,3 +467,15 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
  },true);
  setInterval(()=>{if(url!==location.href){close();url=location.href;disabled=false;}if(!eligible()){close();return;}if(!host&&!disabled)render();},1500);
 })();
+
+/* Local developer inspector: no storage, cookies, scripts or network requests. */
+(()=>{
+function inspect(){
+ const clean=e=>({tag:e.tagName,role:e.getAttribute('role'),uia:e.getAttribute('data-uia'),classes:e.className?.baseVal||String(e.className||''),rect:(()=>{const b=e.getBoundingClientRect();return [b.x,b.y,b.width,b.height].map(Math.round)})(),image:e.tagName==='IMG',background:getComputedStyle(e).backgroundImage!=='none',children:[...e.children].slice(0,30).map(x=>({tag:x.tagName,uia:x.getAttribute('data-uia'),role:x.getAttribute('role'),classes:String(x.className||'')}))});
+ const rows=[...document.querySelectorAll('section[data-uia^="carousel-row"],[data-uia="carousel-scroller"]')];
+ const report={path:location.pathname,viewport:[innerWidth,innerHeight],rows:rows.slice(0,30).map(e=>({structure:clean(e),descendants:[...e.querySelectorAll('*')].slice(0,180).map(clean)})),images:[...document.images].slice(0,100).map(clean),actions:[...document.querySelectorAll('a,button,[role=button],[tabindex]')].slice(0,150).map(clean)};
+ const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='reytv-netflix-inspection.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+function panel(){if(document.getElementById('reytv-dev-inspector'))return;const b=document.createElement('button');b.id='reytv-dev-inspector';b.textContent='Exportar diagnóstico ReyTV';b.style.cssText='position:fixed;right:20px;bottom:20px;z-index:2147483647;background:#222;color:white;border:2px solid white;padding:14px;border-radius:8px;font:16px Arial';b.onclick=()=>{inspect();b.remove();};document.body.append(b);}
+addEventListener('keydown',e=>{if(e.key==='F8'){e.preventDefault();e.stopImmediatePropagation();panel();}},true);
+})();
