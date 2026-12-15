@@ -150,7 +150,7 @@
     clearBadge();
     badge=document.createElement('div');
     badge.textContent=message;
-    badge.style.cssText='position:fixed;bottom:5%;left:50%;transform:translateX(-50%);padding:12px 22px;border-radius:20px;background:#092129;color:#fff;font:600 17px sans-serif;pointer-events:none;z-index:2147483647';
+    badge.style.cssText='position:fixed;bottom:5%;left:50%;transform:translateX(-50%);padding:12px 22px;max-width:85vw;width:max-content;white-space:normal;text-align:center;border-radius:20px;background:#092129;color:#fff;font:600 17px sans-serif;pointer-events:none;z-index:2147483647';
     document.body.append(badge);
     badgeTimer=setTimeout(()=>{badge?.remove();badge=null;},catalog.autoStart?6000:2400);
   }
@@ -202,7 +202,10 @@
     }
     if(e.key==='Escape'&&current){reset();e.preventDefault();return;}
     if(e.key==='F6'){
-      if(current)reset();
+      if(current){
+        reset();
+        if(!catalog.autoStart){e.preventDefault();return;}
+      }
       const list=entries();
       const first=firstVisible(list);
       if(first&&select(first.el)){
