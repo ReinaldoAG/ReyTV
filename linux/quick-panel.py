@@ -4,6 +4,121 @@ import os
 import ctypes as C
 from pathlib import Path
 import tkinter as tk
+import json
+import sys
+
+
+def _installed_extensions():
+    """Solo consultar nombre, versión y estado de la lista local de Chrome."""
+    profile=Path(os.environ.get("REYTV_PROFILE") or
+                 (Path.home()/".config/reytv/chrome-profile"))
+    settings={}
+    for folder in (profile/"Default", profile):
+        for filename in ("Preferences","Secure Preferences"):
+            try:
+                data=json.loads((folder/filename).read_text(encoding="utf-8"))
+                values=data.get("extensions",{}).get("settings",{})
+                if isinstance(values,dict):settings.update(values)
+            except (OSError,ValueError,TypeError,AttributeError):
+                continue
+    result=[]
+    for ext_id,details in settings.items():
+        if not isinstance(details,dict) or not isinstance(ext_id,str):continue
+        manifest=details.get("manifest")
+        if not isinstance(manifest,dict):continue
+        name=manifest.get("name")
+        version=manifest.get("version","")
+        if not isinstance(name,str) or not name or name.startswith("__MSG_"):continue
+        state=details.get("state")
+        status="Activa" if state==1 else "Desactivada" if state==0 else "Estado desconocido"
+        result.append((name[:64],str(version)[:22],status))
+    return sorted(result,key=lambda r:(r[2]!="Activa",r[0].casefold()))[:100]
+
+
+def _extensions_panel():
+    """Ventana local, de solo lectura, con salida a Netflix mediante Escape."""
+    parent=os.getppid()
+    try:
+        root=tk.Tk()
+    except tk.TclError:
+        return
+    root.title("ReyTV extensions")
+    root.overrideredirect(True)
+    root.attributes("-topmost",True)
+    sw,sh=root.winfo_screenwidth(),root.winfo_screenheight()
+    width=min(sw-24,max(400,int(sw*.62)))
+    height=min(sh-24,max(330,int(sh*.66)))
+    root.geometry(f"{width}x{height}+{(sw-width)//2}+{(sh-height)//2}")
+    bg,accent,ink="#102239","#86efdb","#f5f8ff"
+    root.configure(bg=bg,padx=max(18,width//24),pady=max(12,height//25))
+    title=tk.Label(root,text="ReyTV   /   Extensiones",font=("Sans",max(18,sh//35),"bold"),
+                   fg=accent,bg=bg,anchor="w")
+    title.pack(fill="x")
+    tk.Label(root,text="Extensiones instaladas en el perfil Chrome de ReyTV Beta",
+             font=("Sans",max(11,sh//59)),bg=bg,fg=ink,anchor="w").pack(fill="x",pady=(5,10))
+    count=tk.Label(root,text="",font=("Sans",max(11,sh//60)),fg=accent,bg=bg,anchor="w")
+    count.pack(fill="x",pady=(0,7))
+    area=tk.Frame(root,bg=bg)
+    area.pack(fill="both",expand=True)
+    names=tk.Listbox(area,bd=0,highlightthickness=2,highlightcolor=accent,
+                     bg="#1b314a",fg=ink,selectbackground="#286c78",
+                     selectforeground="#ffffff",activestyle="none",
+                     font=("Sans",max(11,sh//55)),exportselection=False)
+    scrollbar=tk.Scrollbar(area,orient="vertical",command=names.yview)
+    names.configure(yscrollcommand=scrollbar.set)
+    names.pack(side="left",fill="both",expand=True)
+    scrollbar.pack(side="right",fill="y")
+    note=tk.Label(root,text="Solo lectura. Los permisos y la activación se gestionan en Chrome.",
+                  bg=bg,fg="#a9bfd2",font=("Sans",max(10,sh//65)),anchor="w")
+    note.pack(fill="x",pady=(10,6))
+    controls=tk.Frame(root,bg=bg)
+    controls.pack(fill="x")
+    def refresh():
+        rows=_installed_extensions()
+        names.delete(0,tk.END)
+        count.configure(text=f"{len(rows)} extensiones detectadas")
+        if rows:
+            for name,version,status in rows:
+                names.insert(tk.END,f"{'●' if status=='Activa' else '○'}  {name}   ·   {version}   ·   {status}")
+            names.selection_set(0)
+        else:
+            names.insert(tk.END,"No se detectaron extensiones en el perfil Beta.")
+    def button(label,command):
+        b=tk.Button(controls,text=label,command=command,bg="#234260",fg="white",
+                    activebackground=accent,relief="flat",bd=0,padx=24,pady=10,
+                    font=("Sans",max(12,sh//56),"bold"))
+        b.pack(side="right",padx=(9,0))
+        return b
+    button("Cerrar",root.destroy)
+    button("Actualizar lista",refresh)
+    root.bind_all("<Escape>",lambda _:root.destroy())
+    refresh()
+    def check_parent():
+        if os.getppid()!=parent:root.destroy()
+        else:root.after(750,check_parent)
+    root.after(750,check_parent)
+    # Mantener el foco durante la consulta y devolverlo al Chrome de Netflix.
+    x=C.CDLL("libX11.so.6")
+    x.XOpenDisplay.restype=C.c_void_p
+    display=C.c_void_p(x.XOpenDisplay(None))
+    original,revert=C.c_ulong(),C.c_int()
+    if display.value:
+        x.XGetInputFocus(display,C.byref(original),C.byref(revert))
+        x.XSetInputFocus(display,C.c_ulong(root.winfo_id()),2,0)
+        x.XFlush(display)
+    root.update()
+    names.focus_force()
+    root.mainloop()
+    if display.value:
+        if original.value>1:
+            x.XSetInputFocus(display,original,2,0)
+            x.XFlush(display)
+        x.XCloseDisplay(display)
+
+
+if "--extensions" in sys.argv:
+    _extensions_panel()
+    sys.exit(0)
 
 path = Path(__file__).with_name("reytv-native.py")
 spec = importlib.util.spec_from_file_location("audio", path)
