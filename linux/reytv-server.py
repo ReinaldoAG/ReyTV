@@ -527,12 +527,6 @@ def mouse_overlay():
         x.XFlush(d)
         return True
 
-    def extensions_page():
-        active=browser_window()
-        if not active:return False
-        title=prop(active,title_atom) or prop(active,legacy_atom) or ""
-        return isinstance(title,str) and any(word in title.casefold() for word in ("extensions","extensiones"))
-
     def type_internal_url():
         """Teclear una URL constante usando el mapa de teclado del equipo.
         No se consulta portapapeles, cuentas ni datos de otras extensiones.
@@ -562,7 +556,7 @@ def mouse_overlay():
     def open_extensions():
         nonlocal extension_tab_open
         if not browser_window():return
-        if extension_tab_open and extensions_page():
+        if extension_tab_open:
             chord(b"Control_L",b"w")
             extension_tab_open=False
             return
@@ -579,7 +573,7 @@ def mouse_overlay():
 
     def send_keys(home):
         nonlocal extension_tab_open
-        if not home and extension_tab_open and extensions_page():
+        if not home and extension_tab_open:
             chord(b"Control_L",b"w")
             extension_tab_open=False
             return
