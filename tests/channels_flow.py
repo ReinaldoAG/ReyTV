@@ -208,6 +208,29 @@ class Channels(unittest.TestCase):
         self.assertNotEqual(self.url(1),self.url(2))
         self.assertIn("Estable",m.load()["log"][0])
 
+    def test_dispatcher_and_legacy_rescue(self):
+        # La misma transacción del instalador, redirigida a un directorio temporal.
+        system=self.home/"system"
+        system.mkdir()
+        launcher=system/"reytv-tv-session"
+        saved=system/"reytv-tv-session.before-channels"
+        legacy='#!/bin/bash\necho "legacy $*"\n'
+        launcher.write_text(legacy)
+        launcher.chmod(0o755)
+        command=install.INSTALL.replace("/usr/local/bin",str(system))
+        for run in range(2):
+            subprocess.run(["/bin/sh","-c",command],check=True)
+            self.assertEqual(saved.read_text(),legacy)
+        self.assertEqual(subprocess.check_output([launcher,"--home"],text=True).strip(),"legacy --home")
+        self.assertEqual(subprocess.check_output([launcher],text=True).strip(),"legacy")
+        hub=m.ROOT/"hub"
+        hub.mkdir(parents=True)
+        m.STATE.write_text("{}")
+        (hub/"supervisor.py").write_text("print('managed')")
+        self.assertEqual(subprocess.check_output([launcher],text=True).strip(),"managed")
+        (hub/"supervisor.py").write_text("raise SystemExit(1)")
+        self.assertEqual(subprocess.check_output([launcher],text=True).strip(),"legacy")
+
     def test_original_051_updater(self):
         # Usar el código exacto del actualizador instalado antes de esta rama.
         app=self.home/".local/share/reytv"
@@ -291,7 +314,7 @@ class Channels(unittest.TestCase):
                     page.click('[data-settings-category=updates]')
                     page.locator('[data-channel=beta]').wait_for()
                     if os.getenv("CAPTURE"):
-                        page.screenshot(path=f'/tmp/channels-{width}-{key}.png')
+                        page.screenshot(path=f'/tmp/channels-{width}-{key}.jpg',quality=88)
                     self.assertTrue(page.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                     if n==1:
                         page.click('[data-channel=beta]')
