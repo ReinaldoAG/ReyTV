@@ -531,7 +531,7 @@ def mouse_overlay():
         active=browser_window()
         if not active:return False
         title=prop(active,title_atom) or prop(active,legacy_atom) or ""
-        return isinstance(title,str) and title.casefold().startswith(("extensions","extensiones"))
+        return isinstance(title,str) and any(word in title.casefold() for word in ("extensions","extensiones"))
 
     def type_internal_url():
         """Teclear una URL constante usando el mapa de teclado del equipo.
