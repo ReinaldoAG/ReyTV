@@ -121,21 +121,17 @@ def main():
             page.goto("https://example.test/second")
             page.bring_to_front()
             ext_bar=show_toolbar(page,expected_width=304)
-            origin_xid=cmd("xdotool","getactivewindow")
+            original=cmd("xdotool","getactivewindow")
             cmd("xdotool","mousemove","--window",ext_bar,"235","20","click","1")
-            wait_until(page,lambda:"extensions" in cmd("xdotool","getactivewindow","getwindowname").lower() or
-                       "extensiones" in cmd("xdotool","getactivewindow","getwindowname").lower())
-            print("Página de extensiones:",repr(cmd("xdotool","getactivewindow","getwindowname")),
-                  "window:",cmd("xdotool","getactivewindow"),"original:",origin_xid,flush=True)
-            # Chrome Chrome-for-Testing abre el administrador en otra
-            # ventana: Atrás debe activar la ventana original por EWMH.
-            ext_bar=show_toolbar(page,expected_width=304)
-            cmd("xdotool","mousemove","--window",ext_bar,"22","20","click","1")
-            wait_until(page,lambda:cmd("xdotool","getactivewindow")==origin_xid)
-            assert page.url.endswith("/second")
-            assert "Servicio externo" in cmd("xdotool","getactivewindow","getwindowname")
+            extensions=wait_until(page,lambda:overlay_id("ReyTV extensions"))
+            assert extensions, "Debe abrirse el panel nativo de extensiones"
+            assert page.url.endswith("/second"),"Netflix simulado no debe navegar"
+            cmd("xdotool","key","Escape")
+            wait_until(page,lambda:not overlay_id("ReyTV extensions"))
+            assert page.url.endswith("/second"),"Netflix debe seguir abierto"
+            assert cmd("xdotool","getactivewindow")==original
             browser.close()
-        print("Superposición X11: gestor Extensiones accesible y retorno seguro a Inicio verificados.")
+        print("Superposición X11: panel nativo Extensiones y retorno a Netflix verificados.")
     finally:
         if overlay:
             overlay.terminate()
