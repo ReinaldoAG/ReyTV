@@ -98,6 +98,7 @@ def _extensions_panel():
         else:root.after(750,check_parent)
     root.after(750,check_parent)
     # Mantener el foco durante la consulta y devolverlo al Chrome de Netflix.
+    root.update()
     x=C.CDLL("libX11.so.6")
     x.XOpenDisplay.restype=C.c_void_p
     display=C.c_void_p(x.XOpenDisplay(None))
