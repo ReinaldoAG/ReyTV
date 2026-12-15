@@ -420,3 +420,50 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
   }
   return {paint,key,clear,busy:()=>!!pending,pending:waiting,player};
 };
+
+/* ReyTV native catalogue: independent presentation, original actions. */
+(()=>{
+ let host,root,rows=[],r=0,c=0,disabled=false,url=location.href;
+ const eligible=()=>/^\/browse(?:\/|$)/.test(location.pathname)&&!document.querySelector('[aria-modal=true],.profiles-gate-container');
+ function close(){host?.remove();host=root=null;}
+ function collect(){
+ const groups=[];
+ for(const img of [...document.images].slice(0,1800)){
+ const b=img.getBoundingClientRect(),src=img.currentSrc||img.src;
+ if(!src||b.width<95||b.height<50||b.width/b.height<1.2||b.width/b.height>2.6||b.width>innerWidth*.55)continue;
+ let a=img.closest('a[href],button,[role=button],[role=link],[tabindex]');
+ if(!a){for(let p=img.parentElement,i=0;p&&i<5;p=p.parentElement,i++){if(getComputedStyle(p).cursor==='pointer'){a=p;break;}}}
+ if(!a||a.closest('header,nav,[role=dialog]'))continue;
+ const y=b.top+scrollY;
+ let g=groups.find(x=>Math.abs(x.y-y)<35);
+ if(!g){g={y,items:[]};groups.push(g);}
+ if(!g.items.some(x=>x.a===a||x.src===src))g.items.push({a,src,x:b.left,title:img.alt||a.getAttribute('aria-label')||''});
+ }
+ return groups.sort((a,b)=>a.y-b.y).filter(g=>g.items.length>=2).map(g=>g.items.sort((a,b)=>a.x-b.x));
+ }
+ function paint(){root.querySelector('[data-selected]')?.removeAttribute('data-selected');const el=root.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');if(el){el.setAttribute('data-selected','');el.scrollIntoView({block:'nearest',inline:'nearest'});}}
+ function activate(item){disabled=true;close();if(item?.a.isConnected)item.a.click();}
+ function render(){
+ rows=collect();if(!rows.length)return;
+ host=document.createElement('div');host.id='reytv-native-catalog';host.style.cssText='position:fixed;inset:0;z-index:2147483645;background:#101010';
+ root=host.attachShadow({mode:'open'});
+ root.innerHTML='<style>:host{color:white;font:20px Arial}main{height:100%;overflow:auto;box-sizing:border-box;padding:28px 40px}header{display:flex;gap:24px;align-items:center;margin-bottom:24px}strong{color:#e50914;font-size:30px}section{display:flex;gap:16px;overflow:auto;padding:8px 5px 20px;scrollbar-width:none}button{flex:0 0 calc((100% - 64px)/5);background:#222;border:0;color:white;padding:0;border-radius:6px;overflow:hidden;text-align:left}img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}span{display:block;padding:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}[data-selected]{outline:4px solid white;outline-offset:2px}small{color:#aaa}</style><main><header><strong>NETFLIX</strong><small>ReyTV · Esc: catálogo original</small></header></main>';
+ const main=root.querySelector('main');
+ rows.forEach((items,i)=>{const section=document.createElement('section');items.forEach((item,j)=>{const b=document.createElement('button');b.dataset.r=i;b.dataset.c=j;const im=document.createElement('img');im.src=item.src;im.alt=item.title;b.append(im);if(item.title){const label=document.createElement('span');label.textContent=item.title;b.append(label);}b.onclick=()=>activate(item);section.append(b);});main.append(section);});
+ document.body.append(host);r=c=0;paint();
+ }
+ addEventListener('keydown',e=>{
+ if(!host||!eligible()||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','F6'].includes(e.key))return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(e.key==='Escape'){disabled=true;close();return;}
+ if(e.key==='F6'){const d=document.createElement('div');d.style.cssText='position:fixed;bottom:20px;left:40px;background:#333;padding:15px';d.textContent='Experience 1.0.5 · catálogo propio · '+rows.length+' filas · '+rows.reduce((n,x)=>n+x.length,0)+' tarjetas';root.append(d);setTimeout(()=>d.remove(),5000);return;}
+ if(e.key==='Enter'){if(!e.repeat)activate(rows[r][c]);return;}
+ if(e.key==='ArrowLeft')c=Math.max(0,c-1);
+ if(e.key==='ArrowRight')c=Math.min(rows[r].length-1,c+1);
+ if(e.key==='ArrowUp')r=Math.max(0,r-1);
+ if(e.key==='ArrowDown')r=Math.min(rows.length-1,r+1);
+ c=Math.min(c,rows[r].length-1);paint();
+ },true);
+ setInterval(()=>{if(url!==location.href){close();url=location.href;disabled=false;}if(!eligible()){close();return;}if(!host&&!disabled)render();},1500);
+})();
