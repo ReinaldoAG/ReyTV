@@ -48,19 +48,14 @@ done
 timeout 5 xdotool windowactivate --sync "$window"
 xdotool getactivewindow getwindowname
 sleep 1
-python3 - <<'PYTEST'
-import ctypes as c
-x=c.CDLL("libX11.so.6")
-xt=c.CDLL("libXtst.so.6")
-x.XOpenDisplay.restype=c.c_void_p
-d=c.c_void_p(x.XOpenDisplay(None))
-code=x.XKeysymToKeycode(d, x.XStringToKeysym(b"F9"))
-for pressed in (1,0): xt.XTestFakeKeyEvent(d,code,pressed,0)
-x.XSync(d,0)
-PYTEST
+python3 tests/send-key.py F9
 timeout 6 xdotool search --sync --onlyvisible --name 'ReyTV .*Controles'
-xdotool key Escape
-sleep .5
+sleep .6
+python3 tests/send-key.py Escape
+for i in {1..25}; do
+  if ! xdotool search --onlyvisible --name 'ReyTV .*Controles' >/dev/null; then break; fi
+  sleep .1
+done
 if xdotool search --onlyvisible --name 'ReyTV .*Controles'; then exit 1; fi
 check 1 ''
 kill -USR1 "$pid"
