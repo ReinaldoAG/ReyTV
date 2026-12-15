@@ -557,6 +557,7 @@ def mouse_overlay():
         nonlocal extension_tab_open
         if not browser_window():return
         if extension_tab_open:
+            print("REYTV_EXT_TOGGLE_CLOSE",flush=True)
             chord(b"Control_L",b"w")
             extension_tab_open=False
             return
@@ -568,11 +569,13 @@ def mouse_overlay():
         if type_internal_url():
             chord(b"Return")
             extension_tab_open=True
+            print("REYTV_EXT_OPENED",flush=True)
         else:
             chord(b"Control_L",b"w")
 
     def send_keys(home):
         nonlocal extension_tab_open
+        print("REYTV_BACK_ACTION",home,extension_tab_open,flush=True)
         if not home and extension_tab_open:
             chord(b"Control_L",b"w")
             extension_tab_open=False
