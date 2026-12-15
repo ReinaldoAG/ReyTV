@@ -57,5 +57,28 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
         assert press("F6") and not page.locator("[data-reytv-focus]").count()
         assert not errors, errors
         page.close()
+    # El selector de perfiles de Netflix usa una estructura diferente al catálogo.
+    profile=context.new_page()
+    profile_html=(
+        '<div class="profiles-gate-container">'
+        '<a class="profile-link" href="/browse?profile=1" style="display:inline-block;width:160px;height:90px">Uno</a>'
+        '<a class="profile-link" href="/browse?profile=2" style="display:inline-block;width:160px;height:90px">Dos</a>'
+        '</div><input type="password" id="password">'
+    )
+    profile.route("**/*",lambda r:r.fulfill(body=profile_html,content_type="text/html"))
+    profile.goto("https://www.netflix.com/profiles")
+    if not installed:
+        profile.add_script_tag(path=str(EXT/"netflix.js"))
+        profile.add_script_tag(path=str(EXT/"catalog.js"))
+    def profile_key(key):
+        return profile.evaluate("""key=>document.activeElement.dispatchEvent(
+            new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}))""",key)
+    assert not profile_key("ArrowRight")
+    assert profile.locator("[data-reytv-focus]").inner_text()=="Dos"
+    assert not profile_key("Enter")
+    profile.wait_for_url("**/browse?profile=2")
+    profile.locator("#password").focus()
+    assert profile_key("ArrowLeft"),"No capturar flechas en contraseñas"
+    profile.close()
     context.close()
 print("Catálogos y exclusión de credenciales OK", "MV3" if installed else "scripts")
