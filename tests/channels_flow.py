@@ -16,6 +16,7 @@ from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright
 
+os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH",str(Path.home()/".cache/ms-playwright"))
 HERE=Path(__file__).resolve().parents[1]
 BETA=Path(os.environ.get("BETA_SOURCE", HERE.parent/"ReyTV"))
 sys.path.insert(0,str(HERE/"channels"))
@@ -180,7 +181,7 @@ class Channels(unittest.TestCase):
         self.init()
         for name in ("openbox","unclutter"):
             self.command(name,"exec sleep 300")
-        for name in ("xsetroot","xset","dbus-update-activation-environment","pactl"):
+        for name in ("xsetroot","xset","dbus-update-activation-environment"):
             self.command(name,"exit 0")
         self.command("google-chrome-stable",'echo "${!#}" >> "$HOME/urls"; exec sleep 300')
         proc=subprocess.Popen([sys.executable,"-c",

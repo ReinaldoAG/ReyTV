@@ -108,6 +108,7 @@
       }else main.hidden=true;
       check.textContent=row.version?'Buscar actualización':'Consultar '+names[selected];
       back.hidden=info.running==='stable';
+      if(selected==='stable'&&!back.hidden&&row.goodSha===row.sha&&!fresh)main.hidden=true;
       undo.hidden=!row.rollback;
       status.textContent=available?(fresh?'Disponible · '+available.version:'Tienes la última versión.'):
         (selected==='beta'&&info.space<580&&!row.version?'Revisa el espacio antes de instalar Beta.':'');

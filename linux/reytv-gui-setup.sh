@@ -2,6 +2,10 @@
 # Instalador gráfico de arranque; ejecutado desde un acceso .desktop.
 # NO necesita sudo. Instala el actualizador completo y conserva favoritos.
 set -euo pipefail
+if [[ -f "$HOME/.local/share/reytv-channels/enabled" ]]; then
+  echo 'Canales activos. Abre Ajustes → Actualizaciones.'
+  exit 0
+fi
 [[ "$(id -u)" -ne 0 ]] || { echo 'Ejecuta desde tu usuario ReyTV, no como root.'; exit 1; }
 for cmd in git bash curl python3; do
   command -v "$cmd" >/dev/null || { echo "Falta $cmd"; exit 1; }

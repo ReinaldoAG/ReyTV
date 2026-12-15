@@ -26,6 +26,7 @@ test -x reytv-tv-session
 test ! -L reytv-tv-session
 if ! test -e reytv-tv-session.before-channels; then
   cp -p reytv-tv-session reytv-tv-session.before-channels
+  cmp reytv-tv-session reytv-tv-session.before-channels
 fi
 test -x reytv-tv-session.before-channels
 tmp=$(mktemp .reytv.XXXXXXXX)
@@ -82,6 +83,16 @@ def main():
     if not (data/"index.html").is_file() or not (m.HOME/".local/bin/reytv-server.py").exists():
         alert("Instala primero Estable desde Actualizaciones.")
         return
+    try:
+        # El paso de 0.5.1 sustituye cinco archivos. No activar sobre una mezcla.
+        for name in ("index.html","linux/reytv-update","linux/reytv-rollback",
+                     "linux/reytv-server.py","linux/reytv-native.py"):
+            current=data/name if name=="index.html" else m.HOME/".local/bin"/Path(name).name
+            if current.read_bytes()!=m.blob(repo,sha,name):
+                raise m.Problem("Instalación incompleta")
+    except (OSError,m.Problem,subprocess.SubprocessError):
+        alert("La actualización inicial no está completa. Revisa Estable antes de integrar.")
+        return
     if not alert("Se conservarán Estable y sus datos. Autoriza la integración del lanzador de TV y los componentes de audio y pantalla que falten.",True):
         return
     try:
@@ -95,6 +106,7 @@ def main():
             subprocess.run(["pkexec","/usr/bin/apt-get","--no-remove","--no-install-recommends",
                             "-y","install",*packages],check=True)
         subprocess.run(["pkexec","/bin/sh","-c",INSTALL],check=True)
+        (m.ROOT/"enabled").touch(mode=0o600)
         alert("Canales integrados. Reinicia y abre Ajustes → Actualizaciones.")
     except (OSError,subprocess.SubprocessError,m.Problem) as error:
         alert(str(error) if isinstance(error,m.Problem) else "No se completó la integración. Revisa conexión y permisos y vuelve a intentar.")

@@ -217,6 +217,12 @@ def cleanup(state, channel):
             shutil.rmtree(item,ignore_errors=True)
 
 
+def compatible():
+    if not shutil.which("pactl") or subprocess.run(
+            ["/usr/bin/python3","-c","import tkinter"],capture_output=True).returncode:
+        raise Problem("Faltan componentes. Ejecuta Integrar canales ReyTV desde LXQt.")
+
+
 def require_stable(state):
     if not valid("stable",state["good"]["stable"]):
         raise Problem("Repara Estable desde mantenimiento antes de continuar.")
@@ -231,6 +237,8 @@ def operate(action,channel):
         if state.get("trial") or state.get("next"):
             raise Problem("Hay un cambio pendiente. Espera al reinicio.")
         require_stable(state)
+        if action=="install" and channel!="stable":
+            compatible()
         if action in ("check","install"):
             space(channel)
             for stale in ROOT.glob(".stage-*"):
@@ -264,9 +272,7 @@ def operate(action,channel):
             raise Problem("Versión no disponible. Comprueba las actualizaciones.")
         if channel!="stable":
             space(channel)
-            if not shutil.which("pactl") or subprocess.run(
-                    ["/usr/bin/python3","-c","import tkinter"],capture_output=True).returncode:
-                raise Problem("Faltan componentes. Ejecuta Integrar canales ReyTV desde LXQt.")
+            compatible()
         state["next"]={"channel":channel,"package":package}
         record(state,"Cambio solicitado · "+package["version"])
         return "Iniciando sesión…"
@@ -278,7 +284,8 @@ def report():
     for key in REFS:
         pkg=state["installed"].get(key,{})
         channels[key]={"version":pkg.get("version"),"sha":pkg.get("sha"),
-                       "available":CHECKS.get(key),"rollback":key in state["previous"]}
+                       "available":CHECKS.get(key),"rollback":key in state["previous"],
+                       "goodSha":state["good"].get(key,{}).get("sha")}
     return {"active":state["active"],"running":os.environ.get("REYTV_CHANNEL"),
             "runningSha":Path(os.environ.get("REYTV_SLOT","")).name,"version":os.environ.get("REYTV_VERSION"),"channels":channels,
             "log":state["log"],"progress":PROGRESS,"space":shutil.disk_usage(ROOT).free//MIB}

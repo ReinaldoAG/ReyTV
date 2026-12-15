@@ -6,7 +6,7 @@ APP="${XDG_DATA_HOME:-$HOME/.local/share}/reytv"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/reytv"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/reytv"
 BIN="$HOME/.local/bin"
-if [[ -s "$HOME/.local/share/reytv-channels/state.json" ]]; then echo "Canales activos. Actualiza desde ReyTV."; exit 0; fi
+if [[ -f "$HOME/.local/share/reytv-channels/enabled" ]]; then echo "Canales activos. Actualiza desde ReyTV."; exit 0; fi
 BRANCH=main
 REPO='https://github.com/ReinaldoAG/ReyTV.git'
 FORCE=0
