@@ -11,6 +11,7 @@ sleep 1
 python3 tests/send-key.py F9
 timeout 6 xdotool search --sync --onlyvisible --name 'ReyTV .*Controles'
 sleep .6
+xdotool getwindowfocus -f getwindowname || true
 python3 tests/send-key.py Escape
 for i in {1..25}; do
   if ! xdotool search --onlyvisible --name 'ReyTV .*Controles' >/dev/null; then break; fi

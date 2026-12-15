@@ -1,6 +1,7 @@
 """F9: ventana temporal independiente del navegador y del servidor HTTP."""
 import importlib.util
 import os
+import ctypes as C
 from pathlib import Path
 import tkinter as tk
 
@@ -82,7 +83,7 @@ for name, action in [("− 5 %",lambda:change(-5)),("+ 5 %",lambda:change(5)),
     item.bind("<Return>",lambda e:e.widget.invoke())
     buttons.append(item)
 label(f"{w} × {h}   ·   Beta", accent)
-root.bind("<Escape>",lambda e:root.destroy())
+root.bind_all("<Escape>",lambda e:root.destroy())
 root.bind("<Up>",lambda e:move(-1))
 root.bind("<Down>",lambda e:move(1))
 root.bind("<Left>",lambda e:buttons[0].invoke())
@@ -90,6 +91,18 @@ root.bind("<Right>",lambda e:buttons[1].invoke())
 root.update()
 root.lift()
 refresh()
+# Openbox no gestiona el foco de ventanas override_redirect. Restaurarlo
+# explícitamente al cerrar para que el teclado vuelva al reproductor.
+x = C.CDLL("libX11.so.6")
+x.XOpenDisplay.restype = C.c_void_p
+display = C.c_void_p(x.XOpenDisplay(None))
+original, revert = C.c_ulong(), C.c_int()
+x.XGetInputFocus(display, C.byref(original), C.byref(revert))
+x.XSetInputFocus(display, C.c_ulong(root.winfo_id()), 2, 0)
+x.XSync(display, 0)
 buttons[-1].focus_force()
 root.after(120, buttons[-1].focus_force)
 root.mainloop()
+if original.value > 1:
+    x.XSetInputFocus(display, original, 2, 0)
+x.XCloseDisplay(display)

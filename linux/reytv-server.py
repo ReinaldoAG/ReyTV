@@ -56,7 +56,7 @@ def memory_snapshot(path=Path("/proc/meminfo")):
 def tv_browser():
     # Never return command lines or browsing history over HTTP.
     config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home()/".config")
-    profile = os.fsencode("--user-data-dir="+str(config/"reytv/chrome-profile"))
+    profile = os.fsencode("--user-data-dir="+str(os.environ.get("REYTV_PROFILE") or config/"reytv/chrome-profile"))
     for proc in Path("/proc").iterdir():
         if not proc.name.isdigit():
             continue
