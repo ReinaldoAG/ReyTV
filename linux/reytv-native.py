@@ -138,6 +138,9 @@ def bluetooth_status(scan=False):
                 "address": addr.upper(), "name": name[:90],
                 "paired": bool(re.search(r"^\s*Paired:\s+yes", details, re.M)),
                 "connected": bool(re.search(r"^\s*Connected:\s+yes", details, re.M)),
+                "trusted": bool(re.search(r"^\s*Trusted:\s+yes", details, re.M)),
+                "bonded": bool(re.search(r"^\s*Bonded:\s+yes", details, re.M)),
+                "services_resolved": bool(re.search(r"^\s*ServicesResolved:\s+yes", details, re.M)),
             })
         return {"available": True, "enabled": powered, "devices": devices[:24]}
     except NativeError as exc:
@@ -186,6 +189,9 @@ def act(operation, args):
         "bt_pair": {"address"},
         "bt_connect": {"address"},
         "bt_disconnect": {"address"},
+        "bt_trust": {"address"},
+        "bt_untrust": {"address"},
+        "bt_forget": {"address"},
         "sound_volume": {"percent"},
         "sound_output": {"id"},
         "power": {"action", "confirmed"},
@@ -220,7 +226,8 @@ def act(operation, args):
         if type(args["enabled"]) is not bool:
             raise NativeError("Valor Bluetooth no válido.")
         _run(["bluetoothctl", "power", "on" if args["enabled"] else "off"], 9)
-    elif operation in ("bt_pair", "bt_connect", "bt_disconnect"):
+    elif operation in ("bt_pair", "bt_connect", "bt_disconnect",
+                      "bt_trust", "bt_untrust", "bt_forget"):
         addr = args["address"]
         if not isinstance(addr, str) or not MAC.fullmatch(addr):
             raise NativeError("Dirección Bluetooth inválida.")
@@ -229,8 +236,19 @@ def act(operation, args):
             _run(["bluetoothctl", "--agent=NoInputNoOutput", "pair", addr], 32)
             _run(["bluetoothctl", "trust", addr], 8)
             _run(["bluetoothctl", "connect", addr], 20)
-        else:
-            _run(["bluetoothctl", "connect" if operation == "bt_connect" else "disconnect", addr], 18)
+        elif operation == "bt_connect":
+            # Un mando HID clásico puede conectarse directamente aunque pair falle.
+            # No se cambia el ajuste global ClassicBondedOnly del sistema.
+            _run(["bluetoothctl", "connect", addr], 24)
+        elif operation == "bt_disconnect":
+            _run(["bluetoothctl", "disconnect", addr], 18)
+        elif operation == "bt_trust":
+            # Trust debe poder aplicarse después de conectar, independientemente de pair.
+            _run(["bluetoothctl", "trust", addr], 8)
+        elif operation == "bt_untrust":
+            _run(["bluetoothctl", "untrust", addr], 8)
+        elif operation == "bt_forget":
+            _run(["bluetoothctl", "remove", addr], 12)
     elif operation == "sound_output":
         if args["id"] not in [item["id"] for item in audio_outputs()]:
             raise NativeError("Esa salida ya no está disponible.")
