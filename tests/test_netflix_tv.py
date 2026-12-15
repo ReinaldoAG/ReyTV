@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from netflix_catalog_scenarios import check_catalogue
 
 ROOT = Path(__file__).resolve().parents[1]
 EXT = ROOT / "experience"
@@ -228,5 +229,6 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmpdir:
         assert not focus.count()
         page.close()
     assert not errors, errors
+    check_catalogue(ctx, INSTALLED)
     ctx.close()
 print("Netflix TV 1360 × 768 OK", "MV3 y reinicio" if INSTALLED else "scripts")

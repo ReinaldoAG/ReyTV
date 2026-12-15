@@ -421,51 +421,786 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
   return {paint,key,clear,busy:()=>!!pending,pending:waiting,player};
 };
 
-/* ReyTV native catalogue: independent presentation, original actions. */
-(()=>{
- let host,root,rows=[],r=0,c=0,disabled=false,url=location.href;
- const eligible=()=>/^\/browse(?:\/|$)/.test(location.pathname)&&!document.querySelector('.profiles-gate-container')&&![...document.querySelectorAll('[aria-modal=true]')].some(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility==='visible');
- let previousOverflow=''; function close(){if(host)document.documentElement.style.overflow=previousOverflow;host?.remove();host=root=null;}
- function collect(){
- const groups=[];
- for(const row of document.querySelectorAll('section[data-uia^="carousel-row-section"],section.carousel-row')){
-   const items=[];
-   for(const a of row.querySelectorAll('a[data-uia="standard-card"],a[data-uia="progress-card"],a[data-uia$="-card"]')){
-     const img=a.querySelector('img');
-     const src=img?.currentSrc||img?.src;
-     if(!src||items.some(x=>x.a===a))continue;
-     items.push({a,src,title:img.alt||a.getAttribute('aria-label')||''});
-   }
-   if(items.length){items.heading=row.querySelector('h2')?.textContent?.trim()||'';groups.push(items);}
- }
- return groups;
- }
- function paint(){root.querySelector('[data-selected]')?.removeAttribute('data-selected');const el=root.querySelector('[data-r="'+r+'"][data-c="'+c+'"]');if(el){el.setAttribute('data-selected','');const track=el.parentElement, main=root.querySelector('main'), group=track.parentElement; const left=el.offsetLeft-12,right=left+el.offsetWidth+24; if(left<track.scrollLeft)track.scrollLeft=left;else if(right>track.scrollLeft+track.clientWidth)track.scrollLeft=right-track.clientWidth; const box=group.getBoundingClientRect(), viewport=main.getBoundingClientRect(); if(r===0)main.scrollTop=0;else if(box.top<viewport.top+8)main.scrollTop+=box.top-viewport.top-8;else if(box.bottom>viewport.bottom-8)main.scrollTop+=box.bottom-viewport.bottom+8;}}
- function activate(item){disabled=true;close();if(item?.a.isConnected)item.a.click();}
- function render(){
- rows=collect();if(!rows.length)return;
- host=document.createElement('div');host.id='reytv-native-catalog';host.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#101012';
- root=host.attachShadow({mode:'open'});
- root.innerHTML='<style>:host{color:#fff;font:18px Arial,sans-serif;display:flex;flex-direction:column;background:radial-gradient(ellipse at 15% 0%,#29151a 0%,#101012 55%)}*{box-sizing:border-box}header{flex:none;display:flex;gap:24px;align-items:center;height:76px;padding:0 3.5vw;background:transparent}main{flex:1;min-height:0;overflow:auto;padding:8px 3.5vw 32px;scrollbar-width:none}strong{color:#e50914;font-size:30px;letter-spacing:-1px}small{color:#999;font-size:13px;margin-left:auto}h2{font-size:clamp(18px,1.65vw,28px);font-weight:600;letter-spacing:-.4px;margin:0 12px 4px}.group{position:relative;margin-bottom:14px}section{position:relative;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;padding:12px 12px 16px;scrollbar-width:none;scroll-padding-inline:12px}button[data-r]{position:relative;flex:0 0 calc((100% - 64px)/5);background:transparent;border:0;color:white;padding:0;border-radius:10px;text-align:left;cursor:pointer;min-width:0;align-self:flex-start}img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;border-radius:8px;background:#252529}span{display:block;padding:9px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,1.05vw,18px);color:#aaa;font-weight:500}[data-selected]{outline:none;z-index:1}[data-selected] img{outline:3px solid white;outline-offset:3px;box-shadow:0 5px 12px #0008}[data-selected] span{color:white}button:hover img{filter:brightness(1.12)}.arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:32px;height:52px;border:1px solid #ffffff35;border-radius:8px;background:#18181be8;color:white;font-size:30px;cursor:pointer;padding:0;line-height:1}.prev{left:-28px}.next{right:-28px}.arrow[hidden]{display:none}</style><header><strong>NETFLIX</strong><small>ReyTV · F9</small></header><main></main>';
- const main=root.querySelector('main');
- rows.forEach((items,i)=>{const group=document.createElement('div');group.className='group';const section=document.createElement('section');if(items.heading){const h=document.createElement('h2');h.textContent=items.heading;group.append(h);}items.forEach((item,j)=>{const b=document.createElement('button');b.dataset.r=i;b.dataset.c=j;const im=document.createElement('img');im.src=item.src;im.alt=item.title;b.append(im);if(item.title){const label=document.createElement('span');label.textContent=item.title;b.append(label);}b.onclick=()=>activate(item);section.append(b);});group.append(section);main.append(group);const arrows=[-1,1].map(dir=>{const btn=document.createElement('button');btn.className='arrow '+(dir<0?'prev':'next');btn.textContent=dir<0?'‹':'›';btn.setAttribute('aria-label',dir<0?'Anterior':'Siguiente');btn.onclick=()=>{r=i;c=Math.max(0,Math.min(items.length-1,Math.round(section.scrollLeft/(section.firstElementChild.offsetWidth+16))+dir*5));paint();};group.append(btn);return btn;});const update=()=>{arrows[0].hidden=section.scrollLeft<2;arrows[1].hidden=section.scrollLeft+section.clientWidth>=section.scrollWidth-2;};section.addEventListener('scroll',update);new ResizeObserver(update).observe(section);requestAnimationFrame(update);});
- previousOverflow=document.documentElement.style.overflow;document.documentElement.style.overflow='hidden';document.body.append(host);r=c=0;paint();
- }
- addEventListener('keydown',e=>{
- if(e.key==='F9'){e.preventDefault();e.stopImmediatePropagation();if(host){disabled=true;close();}else{disabled=false;render();if(!host)alert('ReyTV: '+collect().length+' filas disponibles');}return;}
- if(!host||e.ctrlKey||e.altKey||e.metaKey)return;
- if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','F6'].includes(e.key))return;
- e.preventDefault();e.stopImmediatePropagation();
- if(e.key==='Escape'){disabled=true;close();return;}
- if(e.key==='F6'){const d=document.createElement('div');d.style.cssText='position:fixed;bottom:20px;left:40px;background:#333;padding:15px';d.textContent='Experience 1.0.5 · catálogo propio · '+rows.length+' filas · '+rows.reduce((n,x)=>n+x.length,0)+' tarjetas';root.append(d);setTimeout(()=>d.remove(),5000);return;}
- if(e.key==='Enter'){if(!e.repeat)activate(rows[r][c]);return;}
- if(e.key==='ArrowLeft')c=Math.max(0,c-1);
- if(e.key==='ArrowRight')c=Math.min(rows[r].length-1,c+1);
- if(e.key==='ArrowUp')r=Math.max(0,r-1);
- if(e.key==='ArrowDown')r=Math.min(rows.length-1,r+1);
- c=Math.min(c,rows[r].length-1);paint();
- },true);
- setInterval(()=>{if(url!==location.href){close();url=location.href;disabled=false;}if(!eligible()){if(!host)return;if(!/^\/browse(?:\/|$)/.test(location.pathname))close();return;}if(!host&&!disabled)render();},1500);
+/* Catálogo de ReyTV. Solo proyecta elementos que Netflix ya ofrece en la página.
+ * El reproductor, los perfiles, el PIN y la sesión quedan en manos de Netflix. */
+(() => {
+  const ROW = 'section[data-uia^="carousel-row-section"],section.carousel-row';
+  const CARD = 'a[data-uia$="-card"]';
+  const DIALOG = 'dialog[open],[aria-modal="true"],[role="dialog"]';
+  const PREVIEW = '.previewModal--container,[data-uia="preview-modal"],[data-uia="preview-modal-container"],[data-uia="title-detail-modal"]';
+  const EPISODE = '.titleCardList--container,[data-uia="episode-item"],[data-uia^="episode-card"],[data-uia^="episode-list-item"]';
+  const ACTION = 'button,a[href],[role="button"],[role="link"]';
+  const EDITING = 'input,textarea,select,form,[contenteditable],[role="textbox"],[role="slider"],iframe,video';
+  const arrows = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
+  const back = ['Escape','Backspace','BrowserBack','GoBack'];
+  const compact = matchMedia('(max-width: 900px)');
+  const columns = () => compact.matches ? 3 : 5;
+  const clamp = (n, max) => Math.max(0, Math.min(max, n));
+  const browse = () => /^\/browse(?:\/|$)/.test(location.pathname);
+  const jbv = () => new URL(location.href).searchParams.get('jbv');
+  const base = () => {
+    const url = new URL(location.href);
+    url.searchParams.delete('jbv');
+    url.searchParams.delete('trackId');
+    return url.pathname + url.search;
+  };
+  const clean = el => el?.textContent?.replace(/\s+/g, ' ').trim() || '';
+  const label = el => el?.getAttribute('aria-label') || clean(el) || el?.title || '';
+  const imageURL = img => img?.currentSrc || img?.src || '';
+  const visible = el => el?.isConnected && !el.closest('[hidden],[inert],[aria-hidden=true]') &&
+    el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
+  const usable = el => visible(el) && !el.closest('form,:disabled,[aria-disabled=true]') &&
+    (!el.matches('a[href]') || el.origin === location.origin);
+  const findVisible = (parent, selector) => [...parent.querySelectorAll(selector)].find(visible);
+  const dialog = () => findVisible(document,DIALOG);
+  const profile = () => document.querySelector('.profiles-gate-container,.profile-gate,[data-uia="profile-gate"]');
+  const node = (tag, className, text) => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text) el.textContent = text;
+    return el;
+  };
+  function button(cls, title, action) {
+    const el = node('button', cls, title);
+    el.type = 'button';
+    el.tabIndex = -1;
+    el.onclick = action;
+    return el;
+  }
+  function photo(src, cls) {
+    const img = node('img', cls);
+    img.alt = '';
+    img.draggable = false;
+    img.onerror = () => { img.hidden = true; };
+    if (src) img.src = src;
+    return img;
+  }
+
+  let host, root, main, sheet, lock, rows = [], r = 0, column = 0;
+  let detail = null, disabled = false, page = '', saved = null, frame = 0, sourceCount = 0;
+  const version = globalThis.chrome?.runtime?.getManifest?.().version || '1.0.6';
+  const css = `
+    :host{all:initial;position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;
+      color:#f8f8fb;background:radial-gradient(ellipse at 12% 0%,#2b151b 0%,#131216 40%,#0d0d10 78%);
+      font:500 clamp(16px,1.32vw,25px)/1.38 Arial,sans-serif;direction:ltr;isolation:isolate;
+      --edge:clamp(40px,4.1vw,100px);--gap:clamp(14px,1.2vw,26px);--ring:clamp(3px,.24vw,5px)}
+    *,*::before,*::after{box-sizing:border-box}
+    [hidden]{display:none!important}
+    header{flex:none;display:flex;align-items:center;height:clamp(60px,9.5vh,108px);padding-inline:var(--edge)}
+    strong{font-size:clamp(25px,2.22vw,46px);letter-spacing:-.055em;font-weight:900;color:#f10c1a}
+    small{margin-left:auto;color:#aaa8ae;font-size:clamp(13px,.92vw,19px);letter-spacing:.02em}
+    main,.sheet,.list{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;overflow-anchor:none}
+    main{min-height:0;flex:1;padding:8px var(--edge) 5vh}
+    h1,h2,h3,p{margin:0}
+    h2{font-size:clamp(19px,1.66vw,36px);font-weight:650;line-height:1.24;letter-spacing:-.025em;
+      margin-bottom:clamp(14px,1.23vw,24px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .group{margin-bottom:clamp(24px,3.35vh,46px)}
+    .strip{display:grid;position:relative;grid-template-columns:repeat(var(--count),minmax(0,1fr));
+      gap:var(--gap);align-items:start}
+    button{border:0;outline:0;padding:0;background:none;color:inherit;text-align:left;
+      cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}
+    .card{min-width:0;border-radius:9px;color:#bebec6}
+    .cover{display:block;position:relative;aspect-ratio:16/9;border-radius:inherit;background:#232329}
+    .cover img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+    .caption{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+      padding:clamp(9px,.77vw,16px) 1px 0;font-size:clamp(14px,1.09vw,22px);line-height:1.25}
+    .card:hover,.card[data-selected]{color:white}
+    .card:hover .cover{filter:brightness(1.1)}
+    [data-selected] .cover,.sheet [data-selected]{outline:var(--ring) solid white;outline-offset:3px;
+      box-shadow:0 4px 12px #0008}
+    .arrow{position:absolute;display:grid;place-items:center;top:50%;transform:translateY(-50%);
+      width:calc(var(--edge) - 15px);height:75%;border-radius:9px;color:#e2dfe5}
+    .arrow:hover{background:#ffffff1a;color:white}
+    .arrow::after,.back::before,.more::after{content:"";display:block;width:.72em;height:.72em;
+      border:solid currentColor;border-width:0 .16em .16em 0;transform:rotate(-45deg)}
+    .prev{right:calc(100% + 9px)}.prev::after{transform:rotate(135deg)}
+    .next{left:calc(100% + 9px)}
+    .rail{position:absolute;inset:0 0 auto;display:grid;grid-template-columns:inherit;gap:inherit;pointer-events:none}
+    .rail::before{content:"";width:100%;aspect-ratio:16/9}
+    .rail .arrow{pointer-events:auto}
+    .sheet{position:absolute;inset:0;z-index:2;background:#0d0d10}
+    .hero{position:relative;isolation:isolate;min-height:100%;display:flex;flex-direction:column;
+      justify-content:center;padding:5vh var(--edge);background:radial-gradient(ellipse at 0% 100%,#26141a,transparent 59%)}
+    .hero.series{min-height:64vh;padding-block:4vh 5vh}
+    .art{position:absolute;inset:0 0 0 auto;z-index:-1;width:67%;height:100%;object-fit:cover;object-position:60% center;
+      mask-image:linear-gradient(to right,transparent,#000 60%)}
+    .hero::before{content:"";position:absolute;inset:0;pointer-events:none;
+      background:linear-gradient(90deg,#0d0d10 3%,#0d0d10d6 32%,transparent 80%),linear-gradient(0deg,#0d0d10 1%,transparent 50%)}
+    .hero>*:not(.art){position:relative}
+    .brand{display:flex;align-items:center;gap:1em;margin-bottom:3.6vh}
+    .brand strong{font-size:1.3em}
+    .brand span{padding-left:1em;border-left:1px solid #ffffff55;color:#ddd;font-size:.86em}
+    h1{max-width:64%;font-size:clamp(34px,min(4.6vw,8vh),100px);font-weight:750;
+      line-height:1.04;letter-spacing:-.045em;overflow-wrap:anywhere;text-wrap:balance;text-shadow:0 2px 18px #0009}
+    .meta{display:flex;flex-wrap:wrap;align-items:center;gap:.8em;color:#d2d0d8;font-weight:600;margin-top:1.7vh;font-size:.92em}
+    .rating{border:1px solid #9a999f;border-radius:3px;padding:0 .38em}
+    .subtitle{font-size:1.12em;margin:2.2vh 0 0}
+    .summary,.subtitle,.meta{max-width:min(49vw,46em);text-shadow:0 2px 6px #000a}
+    .summary{font-size:1.04em;margin-top:1.3vh;line-height:1.48;color:#e1e0e4;white-space:normal}
+    .progress{display:flex;align-items:center;gap:.9em;color:#dfdee3;font-size:.9em;margin-top:2.4vh}
+    .meter{width:clamp(130px,17vw,380px);height:.33em;background:#ffffff42;border-radius:1em;overflow:hidden}
+    .meter i{height:100%;display:block;background:#fa2432}
+    .actions{display:flex;gap:var(--gap);flex-wrap:wrap;margin-top:3.5vh}
+    .action{min-height:2.85em;display:inline-flex;gap:.68em;align-items:center;padding:.6em 1.22em;
+      font-weight:650;border-radius:.5em;background:#35353bea;color:#fff}
+    .action:hover,.episode:hover,.choice:hover{background:#505058}
+    .action[data-selected],.action.primary{background:#fff;color:#111}
+    .primary:not([data-selected]){background:#d4d3d8}
+    .play::before{content:"";border:solid transparent;border-width:.49em 0 .49em .8em;border-left-color:currentColor}
+    .back::before{transform:rotate(135deg);width:.6em;height:.6em}
+    .more::after{transform:rotate(45deg);width:.5em;height:.5em;margin-top:-.25em}
+    .episodes{padding:0 var(--edge) 6vh}
+    .episodes h2{margin:0}.episode-head{display:flex;gap:1em;align-items:center;justify-content:space-between;min-height:3em;margin-bottom:2.1vh}
+    .episode,.choice{background:#1b1b21;border-radius:.58em;width:100%;display:flex;align-items:center;
+      gap:1.1em;padding:.82em 1.15em;margin-bottom:var(--gap)}
+    .episode[data-selected],.choice[data-selected]{background:#303038}
+    .episode img{width:14vw;aspect-ratio:16/9;object-fit:cover;border-radius:.35em}
+    .episode b{font-size:1.1em}.episode p{color:#c2c2cb;font-size:.92em;margin-top:.4em}
+    .number{font-weight:600;color:#c7c6cd;min-width:1.6em;text-align:center}
+    .duration{margin-left:auto;white-space:nowrap;color:#ccc;font-size:.95em}
+    .popup{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:3}
+    .list{padding:1.4em;background:#222229;border-radius:1em;width:min(90vw,25em);max-height:78vh}
+    .hint{position:absolute;z-index:5;bottom:5vh;left:var(--edge);padding:.7em 1.2em;
+      border-radius:.6em;background:#27272dec;box-shadow:0 .3em 2em #0008}
+    @media (max-width:900px){.summary,.subtitle,.meta,h1{max-width:84%}.art{opacity:.55}.action{padding-inline:.8em}}
+    @media (prefers-reduced-motion:no-preference){
+      .art{animation:appear .22s ease-out}.card,.action{transition:color .12s,background-color .12s}
+      @keyframes appear{from{opacity:0}}
+    }`;
+
+  function collect() {
+    const groups = [];
+    for (const row of document.querySelectorAll(ROW)) {
+      const items = [];
+      for (const a of row.querySelectorAll(CARD)) {
+        const img = a.querySelector('img');
+        const src = imageURL(img);
+        if (!src || (a.hasAttribute('href') && a.origin !== location.origin)) continue;
+        const title = img.alt || label(a);
+        items.push({a, src, title, id: a.getAttribute('href') || title});
+      }
+      if (items.length) groups.push({items, heading:clean(row.querySelector('h2')), first:0});
+    }
+    return groups;
+  }
+
+  // Cada fila tiene su propia ventana. Solo se crean las tarjetas que caben.
+  // Arriba y abajo cambian exclusivamente la fila, nunca su primer elemento.
+  function position(row, index, width) {
+    const last = row.items.length - 1;
+    index = clamp(index, last);
+    row.first = clamp(Math.min(index, Math.max(row.first, index - width + 1)), last - width + 1);
+    return index - row.first;
+  }
+  function selected(row) {
+    return Math.min(row.items.length - 1, row.first + column);
+  }
+  function move(delta) {
+    const row = rows[r];
+    column = position(row, selected(row) + delta, columns());
+    drawRow(row, r);
+    highlight();
+  }
+  function pageRow(i, dir) {
+    const row = rows[i];
+    r = i;
+    row.first = clamp(row.first + dir * columns(), row.items.length - columns());
+    column = Math.min(column, columns() - 1, row.items.length - 1);
+    drawRow(row, i);
+    highlight();
+  }
+  function drawRow(row, i) {
+    const width = columns();
+    if (row.start === row.first && row.width === width) return;
+    row.start = row.first;
+    row.width = width;
+    const strip = row.strip;
+    strip.style.setProperty('--count',width);
+    const tiles = row.items.slice(row.first, row.first + width).map((item, slot) => {
+      const b = button('card','', () => {
+        r = i;
+        column = slot;
+        highlight();
+        openCard();
+      });
+      b.dataset.r = i;
+      b.dataset.c = row.first + slot;
+      const cover = node('div','cover');
+      cover.append(photo(item.src));
+      b.append(cover,node('span','caption',item.title || 'Sin título'));
+      return b;
+    });
+    const rail = node('div','rail');
+    for (const dir of [-1,1]) {
+      const arrow = button('arrow ' + (dir < 0 ? 'prev' : 'next'),'',() => pageRow(i,dir));
+      arrow.setAttribute('aria-label',dir < 0 ? 'Anteriores' : 'Siguientes');
+      arrow.hidden = dir < 0 ? row.first === 0 : row.first + width >= row.items.length;
+      rail.append(arrow);
+    }
+    strip.replaceChildren(...tiles,rail);
+  }
+  function focus(el) {
+    if (!el) return;
+    const old = root.querySelector('[data-selected]');
+    old?.removeAttribute('data-selected');
+    if (old) old.tabIndex = -1;
+    el.dataset.selected = '';
+    el.tabIndex = 0;
+    el.focus({preventScroll:true});
+  }
+  function reveal(viewport, el, space = 12) {
+    const area = viewport.getBoundingClientRect(), box = el.getBoundingClientRect();
+    if (box.top < area.top + space) viewport.scrollTop += box.top - area.top - space;
+    else if (box.bottom > area.bottom - space) viewport.scrollTop += box.bottom - area.bottom + space;
+  }
+  function highlight() {
+    const row = rows[r];
+    focus(row.strip.children[selected(row)-row.first]);
+    if (r === 0) main.scrollTop = 0;
+    else reveal(main, row.group);
+  }
+  function resize() {
+    if (!host) return;
+    const target = selected(rows[r]);
+    for (const [i,row] of rows.entries()) {
+      row.first = clamp(row.first,row.items.length-columns());
+      if (i === r) column = position(row,target,columns());
+      drawRow(row,i);
+    }
+    if (!detail) highlight();
+  }
+  function remember() {
+    return {page,top:main.scrollTop,heading:rows[r].heading,id:rows[r].items[selected(rows[r])].id,
+      headings:rows.map(row => row.heading),starts:rows.map(row => row.first)};
+  }
+  function render(groups = collect()) {
+    rows = groups;
+    if (!rows.length) return;
+    sourceCount = document.querySelectorAll(ROW).length;
+    page = base();
+    host = node('div');
+    host.id = 'reytv-native-catalog';
+    root = host.attachShadow({mode:'open'});
+    const header = node('header');
+    header.append(node('strong','','NETFLIX'),node('small','','ReyTV · F9'));
+    main = node('main');
+    sheet = node('div','sheet');
+    sheet.hidden = true;
+    sheet.setAttribute('role','dialog');
+    sheet.setAttribute('aria-modal','true');
+    root.append(node('style','',css),header,main,sheet);
+    r = column = 0;
+    if (saved?.page === page) {
+      const i = rows.findIndex(row => row.heading === saved.heading &&
+        row.items.some(item => item.id === saved.id));
+      if (i >= 0) {
+        r = i;
+        rows.forEach((row,j) => {
+          if (row.heading === saved.headings[j]) row.first = clamp(saved.starts[j],row.items.length-columns());
+        });
+        column = position(rows[r], rows[r].items.findIndex(item => item.id === saved.id),columns());
+      }
+    }
+    const previousTop = saved?.page === page ? saved.top : 0;
+    saved = null;
+    const linked = jbv();
+    if (linked) {
+      const matches = item => item.a.href && new URL(item.a.href).searchParams.get('jbv') === linked;
+      const index = rows.findIndex(row => row.items.some(matches));
+      if (index >= 0 && !matches(rows[r].items[selected(rows[r])])) {
+        r = index;
+        column = position(rows[r],rows[r].items.findIndex(matches),columns());
+      }
+    }
+    rows.forEach((row,i) => {
+      row.group = node('section','group');
+      row.strip = node('div','strip');
+      if (row.heading) row.group.append(node('h2','',row.heading));
+      row.group.append(row.strip);
+      main.append(row.group);
+      drawRow(row,i);
+      let distance = 0, last = 0;
+      row.strip.addEventListener('wheel',e => {
+        const delta = e.deltaX || (e.shiftKey ? e.deltaY : 0);
+        if (!delta || (!e.shiftKey && Math.abs(delta) < Math.abs(e.deltaY))) return;
+        e.preventDefault();
+        if (e.timeStamp - last > 180 || Math.sign(delta) !== Math.sign(distance)) distance = 0;
+        last = e.timeStamp;
+        distance += delta;
+        if (Math.abs(distance) >= 60) {
+          r = i;
+          move(Math.sign(distance));
+          distance = 0;
+        }
+      }, {passive:false});
+    });
+    lock = node('style','','html:has(> #reytv-native-catalog){overflow:hidden!important}');
+    document.head.append(lock);
+    document.documentElement.append(host);
+    main.scrollTop = previousTop;
+    highlight();
+  }
+
+  // Solo enlazar acciones de la ficha activa, nunca un botón «Play» del
+  // destacado, una recomendación o un episodio distinto al que se eligió.
+  const isWatch = el => el?.matches('a[href]') && el.origin === location.origin && /^\/watch\//.test(el.pathname);
+  const closeSelector = '.previewModal--close,[data-uia="previewModal-close"],[data-uia="close-button"],[data-uia="preview-modal-close"]';
+  function closeControl(scope) {
+    return findVisible(scope,closeSelector) || [...scope.querySelectorAll(ACTION)].find(el =>
+      usable(el) && /^(cerrar|close)(\b|$)/i.test(label(el)));
+  }
+  function preview() {
+    const container = findVisible(document,PREVIEW);
+    const modal = dialog();
+    if (container) return container.closest(DIALOG) || container;
+    if (modal && (jbv() || modal.querySelector('[data-uia="play-button"],a[href*="/watch/"],.episodeSelector'))) return modal;
+    // Algunos diseños de /browse?jbv usan un panel sin role="dialog".
+    if (jbv()) {
+      const close = findVisible(document,closeSelector);
+      for (let e = close?.parentElement; e && e !== document.body; e = e.parentElement) {
+        if (e.querySelector(ROW)) break;
+        if (e.querySelector('a[href*="/watch/"],[data-uia="play-button"],.episodeSelector')) return e;
+      }
+    }
+    return null;
+  }
+  function readPreview(scope) {
+    const inside = selector => scope.querySelector(selector);
+    const words = selector => clean(inside(selector));
+    const controls = [...scope.querySelectorAll(ACTION)].filter(el =>
+      !el.closest(EPISODE + ',.more-like-this-container,.titleCard--container,[data-uia*="more-like-this"],[data-uia*="trailer"]') && usable(el));
+    const play = controls.find(el => el.matches('[data-uia="play-button"],[data-uia="resume-button"],.playLink') ||
+      /^(reproducir|reanudar|continuar viendo|play|resume|ver ahora)(\s|$)/i.test(label(el))) ||
+      controls.find(isWatch);
+    const list = controls.find(el => el.matches('[data-uia*="my-list"],[data-uia="add-to-my-list"]') ||
+      /mi lista|my list/i.test(label(el)));
+    const season = controls.find(el => el.matches('[data-uia="season-selector"],[data-uia="episode-selector-dropdown"],.episodeSelector .dropdown-toggle') ||
+      /^(temporada|season|parte|part)\s+\d/i.test(label(el))) ||
+      findVisible(scope,'.episodeSelector .dropdown-toggle,.episodeSelector-dropdown .dropdown-toggle');
+    const episodes = [];
+    for (const entry of scope.querySelectorAll(EPISODE)) {
+      if (!visible(entry) || entry.parentElement.closest(EPISODE)) continue;
+      const target = entry.matches(ACTION) ? entry :
+        entry.querySelector('a[href*="/watch/"],[data-uia="play-button"],button[aria-label*="eproducir"]') || entry;
+      if (!usable(target)) continue;
+      const get = selector => clean(entry.querySelector(selector));
+      const title = get('.titleCard-title_text,.titleCard-title .title,[data-uia="episode-title"],h3,h4') ||
+        entry.getAttribute('aria-label') || entry.querySelector('img')?.alt || 'Episodio ' + (episodes.length + 1);
+      episodes.push({
+        target, title,
+        number:get('.titleCardList--number,[data-uia="episode-number"]') || String(episodes.length + 1),
+        description:get('.titleCard-synopsis,[data-uia="episode-synopsis"],p'),
+        duration:get('.duration,[data-uia="episode-duration"]'),
+        src:imageURL(entry.querySelector('img'))
+      });
+    }
+    const progress = inside('[role="progressbar"],progress,.progress-bar > span,.progress-bar > div');
+    const time = words('.progress-summary,.progress-completed-text,[data-uia="progress-text"],.progress-bar-label') ||
+      clean(scope).match(/\b\d+\s+(?:de|of)\s+\d+\s*min\b/i)?.[0] || '';
+    const mins = time.match(/(\d+)\s+(?:de|of)\s+(\d+)/i);
+    let percent = null;
+    if (mins && Number(mins[2])) percent = 100 * Number(mins[1]) / Number(mins[2]);
+    else if (progress?.hasAttribute('aria-valuenow')) {
+      percent = 100 * Number(progress.getAttribute('aria-valuenow')) / (Number(progress.getAttribute('aria-valuemax')) || 100);
+    } else if (progress?.matches('progress')) percent = progress.position * 100;
+    else if (progress?.style.width.endsWith('%')) percent = parseFloat(progress.style.width);
+    const art = inside('img.previewModal--poster,.previewModal--player_container img.videoMerchPlayer--boxart,.videoMerchPlayer--boxart-wrapper img,img[data-uia="hero-image"],img[data-uia="billboard-image"],.previewModal--player_container img:not([class*="logo" i])');
+    const description = inside('[data-uia="title-info-synopsis"],[data-uia="synopsis"],.previewModal--synopsis,.previewModal--detailsMetadata-left p,.previewModal--detailsMetadata p') ||
+      [...scope.querySelectorAll('p')].find(el => !el.closest(EPISODE + ',.more-like-this-container') && clean(el).length > 32);
+    const synopsis = clean(description);
+    const heading = words('[data-uia="episode-name"],.previewModal--episodeTitle,.previewModal--detailsMetadata-left h3');
+    const meta = [...new Set([...scope.querySelectorAll('.year,.duration,.maturity-number,[data-uia="year"],[data-uia="duration"],[data-uia="maturity-rating"],[data-uia="season-count"]')]
+      .filter(el => !el.closest(EPISODE + ',.more-like-this-container,.titleCard--container'))
+      .map(clean).filter(t => t && t.length < 40))].slice(0,4);
+    return {
+      play, list, season, episodes, time, percent, synopsis, meta,
+      heading:heading && heading !== detail.item.title ? heading : '',
+      art:imageURL(art) || inside('video[poster]')?.poster,
+      resume:/reanudar|resume|continuar/i.test(label(play)) || !!time || percent > 0,
+      listed:list?.getAttribute('aria-pressed') === 'true' || /quitar|eliminar|remove/i.test(label(list)),
+      seasonName:clean(season) || label(season)
+    };
+  }
+  function addControl(parent, key, text, action, cls = '') {
+    const b = button('action ' + cls,text,action);
+    b.dataset.key = key;
+    parent.append(b);
+    return b;
+  }
+  function putFocus(b, scroll = true) {
+    if (!b) return;
+    focus(b);
+    if (!scroll) return;
+    const menu = b.closest('.list');
+    if (menu) reveal(menu,b);
+    else if (b.closest('.actions') && b.getBoundingClientRect().bottom + sheet.scrollTop < sheet.clientHeight - 12)
+      sheet.scrollTop = 0;
+    else reveal(sheet,b,18);
+  }
+  function showDetails(data = {}) {
+    // Netflix suele reemplazar nodos durante la carga. Las acciones leen la
+    // última referencia viva, aunque su texto e imagen sigan siendo idénticos.
+    const d = detail;
+    d.data = data;
+    const signature = JSON.stringify([data,d.failed,d.choices?.map(label)],(_,v) => v instanceof Element ? true : v);
+    if (signature === d.signature) return;
+    d.signature = signature;
+    const last = sheet.querySelector('[data-selected]')?.dataset.key;
+    const top = sheet.scrollTop;
+    const series = !!(data.season || data.episodes?.length);
+    const hero = node('div',series ? 'hero series' : 'hero');
+    const art = photo(data.art || d.item.src,'art');
+    if (data.art) art.onerror = () => { art.onerror = null; art.src = d.item.src; };
+    const brand = node('div','brand');
+    brand.append(node('strong','','NETFLIX'), node('span','','ReyTV'));
+    const title = d.item.title || 'Detalles';
+    sheet.setAttribute('aria-label',title);
+    hero.append(art,brand,node('h1','',title));
+    if (data.meta?.length) {
+      const meta = node('div','meta');
+      data.meta.forEach(t => meta.append(node('span',/^(\d+\+|TV-|[A-Z]{1,3}-?\d*$)/.test(t) ? 'rating' : '',t)));
+      hero.append(meta);
+    }
+    if (data.heading) hero.append(node('h3','subtitle',data.heading));
+    if (data.synopsis) hero.append(node('p','summary',data.synopsis));
+    if (data.time || data.percent > 0) {
+      const progress = node('div','progress');
+      if (Number.isFinite(data.percent) && data.percent >= 0) {
+        const meter = node('div','meter'), bar = node('i');
+        bar.style.width = clamp(data.percent,100) + '%';
+        meter.append(bar);
+        progress.append(meter);
+      }
+      if (data.time) progress.append(node('span','',data.time));
+      hero.append(progress);
+    }
+    const actions = node('div','actions');
+    actions.dataset.line = '';
+    if (data.play) {
+      addControl(actions,'play',data.resume ? 'Reanudar' : 'Reproducir',() => forward(detail.data.play),'play primary');
+    } else if (!series) {
+      const status = node('p','summary',d.failed ? 'No se encontró el control de reproducción.' : 'Cargando ficha…');
+      status.setAttribute('role','status');
+      hero.append(status);
+    }
+    if (series) addControl(actions,'episodes','Episodios',() => putFocus(sheet.querySelector('.episodes button')),'more');
+    if (data.list) addControl(actions,'list', data.listed ? '✓ Mi lista' : '+ Mi lista',() => forward(detail.data.list));
+    if (d.failed) addControl(actions,'native','Ver en Netflix',() => turnOff());
+    addControl(actions,'back','Volver',goBack,'back');
+    hero.append(actions);
+    const content = [hero];
+    if (series) {
+      const list = node('section','episodes');
+      const head = node('div','episode-head');
+      head.append(node('h2','','Episodios'));
+      if (data.season) {
+        head.dataset.line = '';
+        addControl(head,'season',data.seasonName || 'Temporadas',openSeasons,'more');
+      }
+      list.append(head);
+      data.episodes.forEach((episode,i) => {
+        const b = button('episode','',() => forward(detail.data.episodes[i].target));
+        b.dataset.key = 'episode-' + i;
+        b.dataset.line = '';
+        const text = node('div');
+        text.append(node('b','',episode.title));
+        if (episode.description) text.append(node('p','',episode.description));
+        b.append(node('span','number',episode.number));
+        if (episode.src) b.append(photo(episode.src));
+        b.append(text);
+        if (episode.duration) b.append(node('span','duration',episode.duration));
+        list.append(b);
+      });
+      content.push(list);
+    }
+    if (d.choices?.length) {
+      const popup = node('div','popup'), choices = node('div','list');
+      choices.append(node('h2','','Temporadas'));
+      d.choices.forEach((el,i) => {
+        const choice = addControl(choices,'choice-' + i,label(el),() => chooseSeason(i));
+        choice.className = 'choice';
+        choice.dataset.line = '';
+      });
+      popup.append(choices);
+      content.push(popup);
+    }
+    sheet.replaceChildren(...content);
+    sheet.scrollTop = top;
+    const keep = last && sheet.querySelector('[data-key="'+last+'"]');
+    const target = (d.choices ? sheet.querySelector('.list button') : null) ||
+      (keep && (last !== 'back' || d.navigated) ? keep : actions.firstElementChild);
+    putFocus(target);
+  }
+
+  function hint(message) {
+    root.querySelector('.hint')?.remove();
+    const el = node('div','hint',message);
+    el.setAttribute('role','status');
+    root.append(el);
+    setTimeout(() => el.remove(),4000);
+  }
+  function forward(target) {
+    if (!target?.isConnected || target.closest('form,:disabled,[aria-disabled=true]') ||
+        (target.matches('a[href]') && target.origin !== location.origin)) {
+      hint('Este control cambió. Vuelve a intentarlo.');
+      schedule();
+      return;
+    }
+    target.click();
+    schedule();
+  }
+  function openSeasons() {
+    const d = detail;
+    if (d.selecting) return;
+    d.selecting = true;
+    forward(d.data.season);
+    setTimeout(() => {
+      if (detail !== d || !d.selecting || d.choices) return;
+      cancelSeasons();
+      hint('No se pudieron leer las temporadas. F9 abre Netflix.');
+    },1800);
+  }
+  function cancelSeasons() {
+    const d = detail;
+    d.selecting = false;
+    d.choices = null;
+    if (d.data.season?.isConnected && d.data.season.getAttribute('aria-expanded') !== 'false')
+      d.data.season.click();
+    showDetails(d.data);
+    putFocus(sheet.querySelector('[data-key=season]'));
+  }
+  function chooseSeason(i) {
+    const d = detail;
+    const choice = d.choices[i];
+    d.selecting = false;
+    d.choices = null;
+    forward(choice);
+    showDetails(d.data);
+    putFocus(sheet.querySelector('[data-key=season]'));
+  }
+  function navigateDetail(key) {
+    const d = detail;
+    const target = sheet.querySelector('[data-selected]');
+    if (!target) return;
+    if (key === 'Enter') {
+      if (!d.selecting || d.choices) target.click();
+      return;
+    }
+    if (d.selecting && !d.choices) return;
+    d.navigated = true;
+    const dir = key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1;
+    const line = target.closest('[data-line]');
+    if (key === 'ArrowRight' || key === 'ArrowLeft') {
+      if (line !== target) {
+        const controls = [...line.querySelectorAll('button')];
+        putFocus(controls[controls.indexOf(target)+dir]);
+      }
+      return;
+    }
+    const area = d.choices ? sheet.querySelector('.list') : sheet;
+    const lines = [...area.querySelectorAll('[data-line]')];
+    const next = lines[lines.indexOf(line) + dir];
+    if (line === sheet.querySelector('.actions')) d.action = target.dataset.key;
+    if (next) putFocus(next.matches('button') ? next :
+      next.querySelector('[data-key="' + d.action + '"]') || next.querySelector('button'));
+    else if (!d.choices && dir < 0) sheet.scrollTop = 0;
+  }
+
+  function openCard(linked = false) {
+    if (detail) return;
+    const row = rows[r], item = row.items[selected(row)];
+    if (!item.a.isConnected) {
+      const fresh = collect().find(group => group.heading === row.heading);
+      const match = fresh?.items.find(entry => entry.id === item.id && entry.title === item.title);
+      if (!match) { hint('El catálogo cambió. Actualiza Netflix.'); return; }
+      item.a = match.a;
+    }
+    const d = detail = {item, origin:location.href, depth:history.length, started:performance.now()};
+    observer.observe(document.body,{childList:true,subtree:true,characterData:true,
+      attributes:true,attributeFilter:['aria-label','aria-pressed','aria-expanded','aria-hidden','src']});
+    main.inert = true;
+    sheet.hidden = false;
+    sheet.scrollTop = 0;
+    if (linked) {
+      d.link = jbv();
+      syncDetail();
+      return;
+    }
+    if (isWatch(item.a)) {
+      // Un enlace directo no se pulsa al abrir la ficha, solo al confirmar.
+      showDetails({play:item.a, resume:item.a.dataset.uia === 'progress-card'});
+      d.direct = true;
+      return;
+    }
+    showDetails();
+    forward(item.a);
+  }
+  function returnToRow() {
+    observer.disconnect();
+    detail = null;
+    sheet.hidden = true;
+    sheet.replaceChildren();
+    main.inert = false;
+    highlight();
+  }
+  function goBack() {
+    const d = detail;
+    if (d.selecting) { cancelSeasons(); return; }
+    if (d.closing) return;
+    const scope = preview();
+    const close = scope && closeControl(scope);
+    d.closing = performance.now();
+    if (close) close.click();
+    else if (jbv() && d.origin !== location.href && history.length > d.depth) history.back();
+    else if (scope || jbv()) {
+      // Dejar que el manejador de la página resuelva Escape si cambió el botón.
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    }
+    if (!scope && !jbv() && (d.direct || d.failed)) returnToRow();
+    schedule();
+  }
+  function syncDetail() {
+    const d = detail;
+    const scope = preview();
+    const now = performance.now();
+    const modal = dialog();
+    if ((modal && modal !== scope && !scope?.contains(modal) && !modal.contains(scope) && !d.selecting) ||
+        (scope && findVisible(scope,'input,textarea,[contenteditable=true]'))) {
+      close();
+      return;
+    }
+    if (d.closing) {
+      if (!scope && !jbv() && (d.scope || d.link || now-d.closing > 500)) returnToRow();
+      else if (scope && !d.scope) {
+        d.scope = scope;
+        closeControl(scope)?.click();
+      } else if (now-d.closing > 1800) turnOff();
+      return;
+    }
+    if (d.link && !jbv() && !scope) { returnToRow(); return; }
+    if (jbv()) d.link = jbv();
+    if (d.direct && !scope && !d.scope && !d.link) return;
+    if (scope) {
+      d.scope = scope;
+      if (d.selecting) {
+        const options = [...scope.querySelectorAll(
+          '.episodeSelector .dropdown-menu li,.episodeSelector-dropdown li,[role=listbox] [role=option],[role=menu] [role=menuitem],.episodeSelector [role=option]')].filter(usable);
+        if (options.length) d.choices = options;
+      }
+      const data = readPreview(scope);
+      d.failed = !data.play && now-d.started > 4500;
+      showDetails(data);
+    } else if (d.scope && !jbv()) returnToRow();
+    else if (!d.failed && now-d.started > 4500) {
+      d.failed = true;
+      showDetails();
+    }
+  }
+  function close() {
+    observer.disconnect();
+    host?.remove();
+    lock?.remove();
+    rows = [];
+    host = root = main = sheet = lock = detail = null;
+  }
+  function turnOff() {
+    disabled = true;
+    close();
+  }
+  function sync() {
+    frame = 0;
+    if (!browse() || document.fullscreenElement || profile()) {
+      if (host && /^\/watch\//.test(location.pathname)) {
+        saved = remember();
+      } else if (!/^\/watch\//.test(location.pathname)) saved = null;
+      if (host) close();
+      disabled = false;
+      return;
+    }
+    if (page !== base() && (!detail || !jbv())) {
+      if (host) close();
+      disabled = false;
+      page = base();
+    }
+    if (disabled) return;
+    if (detail) { syncDetail(); return; }
+    const linked = jbv();
+    const panel = linked && preview();
+    if (panel && !findVisible(panel,'input,textarea,[contenteditable=true]')) {
+      const groups = collect();
+      const card = groups.some(row => row.items.some(item =>
+        item.a.href && new URL(item.a.href).searchParams.get('jbv') === linked));
+      if (card) {
+        if (host) { saved = remember(); close(); }
+        render(groups);
+        openCard(true);
+        return;
+      }
+    }
+    if (dialog() || jbv() || findVisible(document,PREVIEW)) {
+      if (host) close();
+      return;
+    }
+    if (!host && !document.activeElement?.closest(EDITING)) render();
+    else if (host && (document.querySelectorAll(ROW).length !== sourceCount ||
+             !rows[r].items[selected(rows[r])].a.isConnected)) {
+      const fresh = collect();
+      if (fresh.length) { saved = remember(); close(); render(fresh); }
+    }
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(sync);
+  }
+  addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
+        !browse() || document.fullscreenElement || e.target.closest?.(EDITING) ||
+        e.target.closest?.('.watch-video,[data-uia="player"]')) return;
+    if (e.key === 'F9') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (host) turnOff();
+      else { disabled = false; sync(); }
+      return;
+    }
+    if (!host || profile()) return;
+    const isBack = back.includes(e.key);
+    if (!arrows.includes(e.key) && !isBack && !['Enter','F6','Tab',' '].includes(e.key)) return;
+    if (!e.isTrusted && e.key === 'Escape' && detail?.closing) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat && !arrows.includes(e.key)) return;
+    if (e.key === 'F6') {
+      hint('ReyTV Experience ' + version + ' · ' + innerWidth + ' × ' + innerHeight +
+        ' · ' + rows.length + ' filas · ' + rows.reduce((n,row) => n + row.items.length,0) +
+        ' tarjetas · ' + (detail ? 'Ficha' : 'Fila ' + (r+1) + ' · Columna ' + (selected(rows[r])-rows[r].first+1)));
+      return;
+    }
+    if (isBack) {
+      if (detail) goBack();
+      else if (e.key === 'Escape') turnOff();
+      return;
+    }
+    const key = e.key === ' ' ? 'Enter' : e.key === 'Tab' ? (e.shiftKey ? 'ArrowLeft' : 'ArrowRight') : e.key;
+    if (detail) { if (!detail.closing) navigateDetail(key); return; }
+    if (key === 'Enter') { openCard(); return; }
+    if (key === 'ArrowLeft' || key === 'ArrowRight') move(key === 'ArrowLeft' ? -1 : 1);
+    else {
+      r = clamp(r + (key === 'ArrowUp' ? -1 : 1),rows.length - 1);
+      highlight();
+    }
+  },true);
+
+  // Observar solo mientras la ficha está activa. Las mutaciones de la propia
+  // presentación viven en el Shadow DOM y no realimentan al observador.
+  const observer = new MutationObserver(() => { if (detail) schedule(); });
+  addEventListener('resize',resize);
+  addEventListener('popstate',schedule);
+  window.navigation?.addEventListener('currententrychange',schedule);
+  addEventListener('pagehide',close);
+  addEventListener('pageshow',schedule);
+  setInterval(schedule,1000);
+  schedule();
 })();
 
 /* Local developer inspector: no storage, cookies, scripts or network requests. */
@@ -473,9 +1208,11 @@ catalog.television = ({visible,blockingDialog,entries,nearest,firstVisible,
 function inspect(){
  const clean=e=>({tag:e.tagName,role:e.getAttribute('role'),uia:e.getAttribute('data-uia'),classes:e.className?.baseVal||String(e.className||''),rect:(()=>{const b=e.getBoundingClientRect();return [b.x,b.y,b.width,b.height].map(Math.round)})(),image:e.tagName==='IMG',background:getComputedStyle(e).backgroundImage!=='none',children:[...e.children].slice(0,30).map(x=>({tag:x.tagName,uia:x.getAttribute('data-uia'),role:x.getAttribute('role'),classes:String(x.className||'')}))});
  const rows=[...document.querySelectorAll('section[data-uia^="carousel-row"],[data-uia="carousel-scroller"]')];
- const report={path:location.pathname,viewport:[innerWidth,innerHeight],rows:rows.slice(0,30).map(e=>({structure:clean(e),descendants:[...e.querySelectorAll('*')].slice(0,180).map(clean)})),images:[...document.images].slice(0,100).map(clean),actions:[...document.querySelectorAll('a,button,[role=button],[tabindex]')].slice(0,150).map(clean)};
+ const modal=document.querySelector('.previewModal--container,[data-uia="preview-modal"],[role="dialog"],[aria-modal="true"]');
+ const detail=modal?{structure:clean(modal),descendants:[...modal.querySelectorAll('*')].slice(0,240).map(clean)}:null;
+ const report={path:location.pathname,detail,viewport:[innerWidth,innerHeight],rows:rows.slice(0,30).map(e=>({structure:clean(e),descendants:[...e.querySelectorAll('*')].slice(0,180).map(clean)})),images:[...document.images].slice(0,100).map(clean),actions:[...document.querySelectorAll('a,button,[role=button],[tabindex]')].slice(0,150).map(clean)};
  const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='reytv-netflix-inspection.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
-function panel(){if(document.getElementById('reytv-dev-inspector'))return;const b=document.createElement('button');b.id='reytv-dev-inspector';b.textContent='Exportar diagnóstico ReyTV';b.style.cssText='position:fixed;right:20px;bottom:20px;z-index:2147483647;background:#222;color:white;border:2px solid white;padding:14px;border-radius:8px;font:16px Arial';b.onclick=()=>{inspect();b.remove();};document.body.append(b);}
+function panel(){if(document.getElementById('reytv-dev-inspector'))return;const b=document.createElement('button');b.id='reytv-dev-inspector';b.textContent='Exportar diagnóstico ReyTV';b.style.cssText='position:fixed;right:20px;bottom:20px;z-index:2147483647;background:#222;color:white;border:2px solid white;padding:14px;border-radius:8px;font:16px Arial';b.onclick=()=>{inspect();b.remove();};document.documentElement.append(b);}
 addEventListener('keydown',e=>{if(e.key==='F8'){e.preventDefault();e.stopImmediatePropagation();panel();}},true);
 })();
