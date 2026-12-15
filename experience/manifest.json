@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ReyTV Experience",
-  "version": "1.0.1",
-  "description": "Navegación espacial con mando en perfiles y catálogos de Netflix; F6 en YouTube y Prime Video.",
+  "version": "1.0.2",
+  "description": "Navegación de Netflix con soporte para tarjetas rediseñadas y diagnóstico F6; YouTube/Prime con F6.",
   "content_scripts": [
     {
       "matches": [
