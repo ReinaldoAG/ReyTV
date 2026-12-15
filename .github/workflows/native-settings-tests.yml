@@ -2,7 +2,7 @@ name: Validar ajustes nativos ReyTV
 
 on:
   push:
-    branches: [main, integration/living-room-beta, feature/sony-remote-navigation-beta, feature/netflix-realworld-navigation-diagnostics, feature/external-app-extensions-button, feature/experience-beta-5, feat/living-room-1.0, feature/native-settings-0-4, feature/gui-installer-and-full-updater, feature/network-update-042, feature/tv-settings-043, feature/tv-experience-044, feature/back-navigation-045, feature/external-keyboard-046, feature/performance-050, feature/tv-polish-session-051]
+    branches: [feature/netflix-tv-catalog-beta-6, main, integration/living-room-beta, feature/sony-remote-navigation-beta, feature/netflix-realworld-navigation-diagnostics, feature/external-app-extensions-button, feature/experience-beta-5, feat/living-room-1.0, feature/native-settings-0-4, feature/gui-installer-and-full-updater, feature/network-update-042, feature/tv-settings-043, feature/tv-experience-044, feature/back-navigation-045, feature/external-keyboard-046, feature/performance-050, feature/tv-polish-session-051]
     paths:
       - "linux/quick-panel.py"
       - "channel.json"
@@ -31,6 +31,12 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+      - name: Verificar paquete con el gestor de Estable
+        if: github.ref_name == 'integration/living-room-beta' || github.ref_name == 'feature/netflix-tv-catalog-beta-6'
+        run: |
+          git fetch --depth=1 origin refs/heads/main
+          git show FETCH_HEAD:channels/manager.py > "$RUNNER_TEMP/manager.py"
+          PYTHONPATH="$RUNNER_TEMP" python3 tests/check_beta_package.py
       - name: Comprobar sintaxis Python y scripts
         run: |
           python3 -m py_compile linux/reytv-server.py linux/reytv-native.py
@@ -65,6 +71,7 @@ jobs:
           python3 tests/test_tv_settings_browser.py
           python3 tests/test_living_room.py
           python3 tests/test_experience.py --installed
+          python3 tests/test_netflix_tv.py --installed
           python3 tests/test_experience_integration.py
       - name: Navegación de mouse sobre aplicaciones externas X11
         run: |
