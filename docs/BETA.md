@@ -55,3 +55,13 @@ En lugar de abrir otra ventana de Chrome, muestra un **panel nativo de ReyTV** c
 **Importante:** es una vista **de solo lectura**. Para cambiar permisos de sitios o instalar/activar extensiones todavía hace falta usar el administrador propio de Chrome, por ejemplo con el acceso gráfico de mantenimiento documentado arriba. «Activa» indica el estado registrado localmente, no garantiza que el script de ReyTV Experience se esté ejecutando dentro de Netflix ni que tenga permitido acceder a ese sitio.
 
 La interfaz usa Tk y los controles X11 de la propia sesión, ya disponibles para el panel F9, y recupera el foco del navegador al cerrar. La experiencia se valida en Xvfb/Chromium con una página externa simulada; requiere verificación física en Google Chrome del Chromebox CN60. El canal Estable no se modifica.
+
+## Beta 1.0.0-beta.5 · Diagnóstico y ruta física de Experience
+
+Pruebas reales 15/12: Chrome mostró Experience 1.0.1 aun tras recargar; la ruta real de la extensión incluía el SHA del paquete antiguo. Al reinstalar 1.0.2, F6 sí mostró el aviso en perfiles y catálogo, pero sin tarjetas incluso con filas visibles. No se dispone del DOM autenticado real.
+
+Experience 1.0.3 detecta controles con imágenes, contenedores interactivos y selectores adicionales; ignora diálogos ocultos, limita la selección a un diálogo visible y permite selección visual en Netflix si el foco nativo falla. F6 muestra recuentos de candidatos y motivos de descarte cuando falla. No se alteran cuentas, DRM ni Bluetooth.
+
+**Migración manual una sola vez:** instala Beta.5, deja que arranque y ve a mantenimiento Ctrl+Alt+Esc → Configurar ReyTV Experience (Beta). Quita la extensión antigua, carga descomprimida desde `~/.local/share/reytv-channels/beta/experience-local` (carpeta física, no el enlace experience anterior). Debe aparecer 1.0.3. Cierra Chrome y vuelve a Beta. Las siguientes versiones que mantengan esta sincronización actualizarán archivos en la misma ruta antes de abrir Chrome; no se cambia la autorización ni se promete recarga en caliente. Si vuelves a una Beta anterior a .5, esa versión no sincroniza esta carpeta. El panel F7 lee metadatos locales y, si el registro de Chrome no se encuentra, distingue el paquete disponible de una extensión instalada.
+
+Prueba F6 en perfiles y catálogo; si falla, fotografiar el diagnóstico completo. La navegación real de Netflix todavía requiere validación física.
