@@ -557,27 +557,21 @@ def mouse_overlay():
         nonlocal extension_tab_open
         if not browser_window():return
         if extension_tab_open:
-            print("REYTV_EXT_TOGGLE_CLOSE",flush=True)
-            chord(b"Control_L",b"w")
+            chord(b"Alt_L",b"Left")
             extension_tab_open=False
             return
-        # Una pestaña temporal en el mismo perfil del Chrome de Beta.
-        # Netflix permanece abierto en la anterior; cerrar devuelve a él.
-        if not chord(b"Control_L",b"t"):return
-        time.sleep(.2)
-        chord(b"Control_L",b"l")
+        # Chrome kiosco puede abrir una pestaña en blanco al cerrar una nueva.
+        # Navegar en la misma pestaña evita esa pestaña huérfana. El perfil y
+        # las cookies de Netflix se mantienen y Atrás vuelve al sitio.
+        if not chord(b"Control_L",b"l"):return
         if type_internal_url():
             chord(b"Return")
             extension_tab_open=True
-            print("REYTV_EXT_OPENED",flush=True)
-        else:
-            chord(b"Control_L",b"w")
 
     def send_keys(home):
         nonlocal extension_tab_open
-        print("REYTV_BACK_ACTION",home,extension_tab_open,flush=True)
         if not home and extension_tab_open:
-            chord(b"Control_L",b"w")
+            chord(b"Alt_L",b"Left")
             extension_tab_open=False
             return
         if home:chord(b"F8")
