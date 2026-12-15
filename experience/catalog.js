@@ -12,6 +12,7 @@
     badge=null;
   }
   function reset(){
+    tv?.clear();
     clearBadge();
     current?.removeAttribute('data-reytv-focus');
     if(temporaryTab){
@@ -42,7 +43,7 @@
   }
   // Adaptación de cortesía para cambios en el DOM de Netflix. Otros servicios
   // mantienen únicamente sus selectores específicos y la activación F6.
-  function entries(){
+  function entries(region){
     const modal=blockingDialog();
     const profileGate=!!document.querySelector('.profiles-gate-container,.profile-gate,[data-uia="profile-gate"]') || /profile/i.test(location.pathname);
     stats={total:0,hidden:0,excluded:0,geometry:0,covered:0,usable:0,onScreen:0,modal:!!modal};
@@ -53,7 +54,7 @@
     const results=[],seen=new Set();
     // Los catálogos grandes pueden contener cientos de títulos fuera de pantalla.
     // El límite evita ralentizar el Chromebox cuando se mantiene pulsada una flecha.
-    const scope=modal||document;
+    const scope=modal||region||document;
     const nodes=[...scope.querySelectorAll(selectors)];
     // Interfaces modernas: imágenes dentro de tarjetas con handlers en divs.
     if(catalog.autoStart){
@@ -141,8 +142,9 @@
     }
     current=el;
     current.setAttribute('data-reytv-focus','');
-    current.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
     selectedUrl=location.href;
+    if(tv){tv.paint(el);return true;}
+    current.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
     if(!outline.isConnected)document.head?.append(outline);
     return true;
   }
@@ -187,19 +189,23 @@
     if(next&&next.getClientRects().length){next.click();return true;}
     return false;
   }
+  const tv=catalog.television?.({visible,blockingDialog,entries,nearest,firstVisible,
+    select,reset,showHint,typing,current:()=>current,stats:()=>stats});
   addEventListener('pointerdown',reset,true);
   addEventListener('pagehide',reset);
   addEventListener('popstate',reset);
   addEventListener('focusin',e=>{
-    if(current && e.target!==current)reset();
+    if(current && e.target!==current && (!tv?.busy()||typing(e.target)))reset();
   });
   addEventListener('keydown',e=>{
+    if(tv?.busy() && tv.pending(e))return;
     if(current&&(selectedUrl!==location.href || !current.isConnected))reset();
     if(e.defaultPrevented||e.isComposing||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey ||
-       !catalog.route.test(location.pathname)||document.fullscreenElement||typing(e.target)){
+       !catalog.route.test(location.pathname)||document.fullscreenElement||typing(e.target)||tv?.player(e.target)){
       if(current&&(typing(e.target)||document.fullscreenElement))reset();
       return;
     }
+    if(tv && tv.key(e))return;
     if(e.key==='Escape'&&current){reset();e.preventDefault();return;}
     if(e.key==='F6'){
       if(current){
