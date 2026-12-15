@@ -1,5 +1,6 @@
 """F9: ventana temporal independiente del navegador y del servidor HTTP."""
 import importlib.util
+import os
 from pathlib import Path
 import tkinter as tk
 
@@ -7,7 +8,18 @@ path = Path(__file__).with_name("reytv-native.py")
 spec = importlib.util.spec_from_file_location("audio", path)
 native = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(native)
+parent = os.getppid()
 root = tk.Tk()
+
+
+def check_parent():
+    if parent == 1 or os.getppid() != parent:
+        root.destroy()
+    else:
+        root.after(750, check_parent)
+
+
+root.after(750, check_parent)
 root.title("ReyTV · Controles rápidos")
 root.overrideredirect(True)
 root.attributes("-topmost", True)

@@ -70,5 +70,6 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends openbox xdotool xvfb libxtst6 python3-tk unclutter xfonts-base x11-xserver-utils x11-utils
           xvfb-run -a -s "-screen 0 1280x720x24" bash tests/panel-smoke.sh
+          xvfb-run -a -s "-screen 0 1280x720x24" bash tests/session-smoke.sh
           xvfb-run -a -s '-screen 0 1280x720x24' python3 tests/test_mouse_overlay.py
           xvfb-run -a -s '-screen 0 1280x720x24' python3 tests/test_browser_profile.py

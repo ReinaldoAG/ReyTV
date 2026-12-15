@@ -1,3 +1,5 @@
+**Adaptación Beta para canales.** Consulta [las diferencias de esta rama](docs/BETA.md) antes de probar. F9 abre el panel rápido sin reiniciar Chrome.
+
 # ReyTV 1.0 · Living Room Edition
 
 **Rama de pruebas para Debian 13 y Chromebox CN60.** La distribución a dispositivos sigue en pausa. Los instaladores que descargan main no instalan esta rama.
