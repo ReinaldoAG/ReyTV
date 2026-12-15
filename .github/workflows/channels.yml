@@ -1,7 +1,7 @@
 name: ReyTV · migración y cambios de canal
 on:
   push:
-    branches: [integration/channels-0.5.2]
+    branches: [main, integration/channels-0.5.2]
     paths: ['channels/**', 'linux/**', 'index.html', 'channel.json', 'tests/**', '.github/workflows/channels.yml']
   workflow_dispatch:
 permissions:
