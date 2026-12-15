@@ -30,3 +30,18 @@ Basado en [el informe de pruebas reales del mando](https://github.com/ReinaldoAG
 7. Tras instalar una nueva Beta, Chrome puede necesitar que pulses **Recargar** en la tarjeta de la extensión dentro de `chrome://extensions/`. La carpeta `beta/experience` es un enlace estable al paquete Beta activo.
 
 **Limitaciones verificadas:** las pruebas automáticas utilizan páginas simuladas. No comprueban el selector real de perfiles ni la reproducción DRM, botones PS3/Inicio, HDMI o reconexión Bluetooth de este mando. La configuración de Estable y su perfil Chrome no se alteran.
+
+## Beta 1.0.0-beta.3 · Diagnóstico Netflix en catálogo real
+
+Tras la prueba física del 15/12/2026, se confirmó que las flechas seguían desplazando la página de Netflix, sin navegar entre títulos. El recuadro celeste del perfil superior **parece** ser el foco nativo de Netflix, no el indicador blanco de ReyTV Experience. No se dispuso del DOM autenticado de la sesión; las pruebas anteriores solo simulaban tarjetas legacy.
+
+ReyTV Experience 1.0.2 incluye una selección alternativa de controles para variantes del DOM que usan botones, roles, enlaces sin clases title-card, miniaturas y contenedores dinámicos. Al iniciar la navegación automática intenta dar preferencia a tarjetas visibles del catálogo frente a enlaces de la cabecera; excluye inputs, formularios, controles deshabilitados y reproductores. Conserva navegación manual por F6 en los otros sitios.
+
+**Diagnóstico seguro en Netflix:** al pulsar F6, con la nueva versión de la extensión cargada, debe aparecer un aviso de ReyTV:
+- **«ReyTV Experience activa · N controles detectados»**: el content script funciona y reconoce elementos; se puede probar con flechas y Enter.
+- **«ReyTV Experience activa · No se detectaron tarjetas en esta pantalla»**: el content script funciona, pero el DOM visible no contiene candidatos utilizables.
+- **No aparece aviso al pulsar F6**: puede que la extensión no se haya cargado en ese perfil/sitio o que esté fuera de la ruta admitida; comprobar el perfil Chrome Beta, los permisos de acceso a netflix.com, el estado de la extensión y recargar la pestaña.
+
+El mismo perfil Beta conserva la extensión descomprimida; después de actualizar el paquete, Chrome podría necesitar que se pulse **Recargar** en `chrome://extensions/` y se vuelva a abrir la página de Netflix. Si el gestor de canales devuelve Estable tras salir a LXQt, volver a activar Beta antes de probar. No hay alteraciones de DRM, cuentas, Bluetooth ni perfil Estable.
+
+**Criterio de aceptación pendiente:** comprobar en Netflix real que el primer botón en Netflix resalta una película, que izquierda/derecha se mueven entre títulos, arriba/abajo cambian filas y Enter selecciona la ficha. Las pruebas automáticas no equivalen a esta validación.
