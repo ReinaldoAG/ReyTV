@@ -1,3 +1,5 @@
+> **Estable 0.5.2 · Rama de revisión.** Lee la [guía gráfica y técnica de canales](docs/CHANNELS.md) para actualizar una instalación existente. No se necesita reinstalar Debian.
+
 # ReyTV — versión 0.3 (ISO instalable)
 
 **ReyTV** transforma una computadora x86-64, como el ASUS Chromebox CN60, en un centro de entretenimiento tipo Roku controlado inicialmente con teclado. Ofrece un menú a pantalla completa para servicios **web oficiales** de YouTube, Netflix, Prime Video, Disney+, Max, Spotify, Twitch y Plex; no contiene APKs ni suplanta aplicaciones de Android.
