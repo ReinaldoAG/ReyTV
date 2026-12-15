@@ -16,7 +16,10 @@ with sync_playwright() as p:
                 actions.append(r.request.post_data_json)
                 r.fulfill(json={"ok":True})
             elif "/api/native/status" in r.request.url:
-                r.fulfill(json={"wifi":{},"bluetooth":{},"sound":{"available":True,"percent":30,
+                r.fulfill(json={"wifi":{},"bluetooth":{"available":True,"enabled":True,
+                    "devices":[{"name":"BD Remote Control","address":"AA:BB:CC:DD:EE:FF",
+                      "connected":True,"paired":False,"bonded":False,"trusted":False,
+                      "services_resolved":True}]},"sound":{"available":True,"percent":30,
                                 "outputs":[{"id":"hdmi","label":"TV HDMI","active":False}]}})
             elif path=="status":
                 r.fulfill(json={"token":"demo","power":True,"ready":True,"full_update":True})
@@ -57,6 +60,13 @@ with sync_playwright() as p:
         page.reload()
         assert page.locator("#settings").is_visible()
         assert page.locator("body.safe-area").count()==1
+        page.locator('[data-settings-category=bluetooth]').click()
+        assert page.get_by_text('BD Remote Control').count() == 1
+        assert page.get_by_text('Sin vínculo autenticado').count() == 1
+        page.get_by_role('button', name='Confiar').click()
+        page.wait_for_timeout(120)
+        assert actions[-1] == {"operation":"bt_trust","params":{"address":"AA:BB:CC:DD:EE:FF"}}
+        page.get_by_role('button', name='Olvidar').count() == 0
         assert not errors, errors
         page.close()
     browser.close()
