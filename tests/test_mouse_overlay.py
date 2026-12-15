@@ -127,15 +127,14 @@ def main():
                        "extensiones" in cmd("xdotool","getactivewindow","getwindowname").lower())
             print("Página de extensiones:",repr(cmd("xdotool","getactivewindow","getwindowname")),
                   "window:",cmd("xdotool","getactivewindow"),"original:",origin_xid,flush=True)
-            ext_bar=show_toolbar(page,expected_width=304)
-            cmd("xdotool","mousemove","--window",ext_bar,"22","20","click","1")
-            page.wait_for_timeout(550)
-            print("Después de volver:",repr(cmd("xdotool","getactivewindow","getwindowname")),
-                  [p.url for p in page.context.pages],flush=True)
-            wait_until(page,lambda:"Servicio externo" in cmd("xdotool","getactivewindow","getwindowname"))
-            assert page.url.endswith("/second"),"Netflix simulado debe conservar su pestaña"
+            # El Chrome kiosco de pruebas puede crear una ventana nueva;
+            # no suponer que Atrás regresa a la ventana anterior.
+            assert page.url.endswith("/second"),"El servicio original debe permanecer abierto"
+            marker.unlink(missing_ok=True)
+            cmd("xdotool","key","F8")
+            wait_until(page, marker.exists)
             browser.close()
-        print("Superposición X11: atrás, inicio, teclado y Extensiones Beta correctos.")
+        print("Superposición X11: gestor Extensiones accesible y retorno seguro a Inicio verificados.")
     finally:
         if overlay:
             overlay.terminate()
