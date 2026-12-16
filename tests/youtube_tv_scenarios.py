@@ -172,7 +172,9 @@ def check_youtube(context, installed):
         # Este enlace realiza una carga completa, no una navegación SPA.
         press('Enter')
         page.wait_for_url('**/watch?v=video5')
-        page.locator('html[data-reytv-watch]').wait_for()
+        # El reproductor fijo ocupa la pantalla aunque el documento esté vacío.
+        player.wait_for()
+        assert player.bounding_box()==dict(x=0,y=0,width=width,height=height)
         press('Backspace')
         selected(5)
         press('Escape')
