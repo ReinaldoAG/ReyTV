@@ -106,7 +106,8 @@ def check_youtube(context, installed):
         assert surface.evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(14, 14, 17)'
         def capture():
             return page.screenshot(animations='disabled',clip=dict(x=0,y=0,width=width,height=height))
-        page.evaluate("Promise.all([...document.querySelector('#reytv-youtube').shadowRoot.querySelectorAll('img')].map(i=>{i.loading='eager';return i.decode()}))")
+        page.wait_for_function("document.querySelector('#reytv-youtube').shadowRoot.querySelector('img[src]')")
+        page.evaluate("Promise.all([...document.querySelector('#reytv-youtube').shadowRoot.querySelectorAll('img[src]')].map(i=>{i.loading='eager';return i.decode()}))")
         light=capture()
         page.add_style_tag(content='body,ytd-app::before{background:#ff00ff!important}')
         assert capture()==light, 'Se transparenta la página de YouTube'
@@ -143,7 +144,12 @@ def check_youtube(context, installed):
           side.innerHTML='<div id="description">Una aventura</div><ytd-comments><ytd-comment-thread-renderer><span id="author-text">Rei</span><span id="content-text">Gran video</span></ytd-comment-thread-renderer></ytd-comments>';
           side.append(card(81),card(82));document.body.append(side)
         }""")
+        page.evaluate("""()=>{window.volumeKeys=[];
+          document.addEventListener('keydown',e=>{if(!e.defaultPrevented)volumeKeys.push(e.key)})}""")
         press('ArrowUp')
+        press('ArrowDown')
+        assert not panel.count() and page.evaluate('volumeKeys')==['ArrowUp','ArrowDown']
+        press('4')
         assert 'Paisaje 81' in panel.locator('.active').inner_text()
         press('ArrowDown')
         assert 'Océano 82' in panel.locator('.active').inner_text()
@@ -253,6 +259,7 @@ def check_youtube(context, installed):
         page.wait_for_url('**/results?*')
         assert parse_qs(urlsplit(page.url).query)['search_query']==['mar & sol']
         selected(0)
+        page.evaluate("""localStorage.setItem('reytv.youtube.controls.v1', JSON.stringify(['0','8','7','6']))""")
         page.goto(BASE+'/')
         selected(5)
         assert '01:23' in host.locator('.card').first.locator('.resume').inner_text()
@@ -261,19 +268,36 @@ def check_youtube(context, installed):
             press('ArrowDown')
         press('Enter')
         panel.locator('h2').wait_for()
+        assert panel.locator('.list b').all_inner_texts()==['0','8','7','6','4']
         press('Enter')
         press('r')
         assert panel.locator('.active b').inner_text()=='r'
+        for _ in range(4):
+            press('ArrowDown')
+        press('Enter')
+        press('5')
+        assert panel.locator('.list b').all_inner_texts()==['r','8','7','6','5']
         press('Escape')
         page.reload()
         host.locator('.resume').wait_for()
         press('r')
         page.wait_for_url('**/watch?v=video5&t=83s')
         player.wait_for()
+        press('7')
+        assert panel.locator('h2').inner_text()=='Descripción'
+        press('5')
+        assert not panel.count()
+        press('5')
+        assert panel.locator('h2').inner_text()=='Descripción'
+        press('Escape')
         page.evaluate('localStorage.clear()')
         page.goto(BASE+'/watch?v=direct')
         page.locator('#movie_player').wait_for()
         assert not host.count() and not page.locator('[data-reytv-watch]').count()
+        page.evaluate("""dispatchEvent(new KeyboardEvent('keydown',{key:'F4',shiftKey:true}))""")
+        assert page.url.endswith('watch?v=direct')
+        press('Shift+F4')
+        page.wait_for_url('http://127.0.0.1:18763/index.html?tv=1&home=1')
         assert not errors,errors
         page.close()
-    print("YouTube TV: cuatro columnas, teclado, secciones, reproducción, regreso SPA y carga completa OK")
+    print("YouTube TV: catálogo, volumen nativo, migración 0/8/7/6, panel reasignado, Home, regreso SPA y carga completa OK")

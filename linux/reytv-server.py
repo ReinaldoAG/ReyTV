@@ -342,6 +342,7 @@ def mouse_overlay():
     import ctypes as C
     import time
     import queue
+    import select
     if not os.environ.get("DISPLAY") or os.getuid() == 0:
         return
     try:
@@ -467,7 +468,7 @@ def mouse_overlay():
         finally:
             if data.value:x.XFree(data)
 
-    def browser_window():
+    def browser_window(include_menu=False):
         active=prop(root,active_atom)
         if not isinstance(active,int) or not active or active==win:return 0
         hint=ClassHint()
@@ -478,6 +479,7 @@ def mouse_overlay():
             for p in (hint.res_name,hint.res_class):
                 if p:x.XFree(p)
         if "chrome" not in names and "chromium" not in names:return 0
+        if include_menu:return active
         title=prop(active,title_atom) or prop(active,legacy_atom) or ""
         # El menú local ya tiene su propio botón; no duplicarlo.
         if isinstance(title,str) and title.startswith("ReyTV — Tu pantalla, tus reglas"):return 0
@@ -672,11 +674,21 @@ def mouse_overlay():
         x.XFlush(d)
         if key=="ENTER":hide_keyboard()
 
+    # Esperar a X11 y al lanzador en el mismo proceso, sin consultas de red.
+    xfd=fn(x,"XConnectionNumber",I,P)(d)
+    home_path=os.environ.get("REYTV_FAST_HOME")
+    home_fd=None
+    if controls and home_path:
+        try:
+            if not Path(home_path).is_fifo():os.mkfifo(home_path,0o600)
+            home_fd=os.open(home_path,os.O_RDWR|os.O_NONBLOCK|os.O_NOFOLLOW)
+        except OSError:
+            pass
+    readers=[xfd] if home_fd is None else [xfd,home_fd]
     threading.Thread(target=monitor_focus,daemon=True).start()
 
     try:
         while os.getppid()==parent:
-            active=browser_window()
             size=(x.XDisplayWidth(d,screen),x.XDisplayHeight(d,screen))
             if size!=last_size:
                 x.XMoveWindow(d,win,max(0,size[0]-width-14),14)
@@ -687,6 +699,10 @@ def mouse_overlay():
             rr=U();ch=U();rx=I();ry=I();wx=I();wy=I();mask=C.c_uint()
             pointer_ok=bool(x.XQueryPointer(d,root,C.byref(rr),C.byref(ch),C.byref(rx),C.byref(ry),C.byref(wx),C.byref(wy),C.byref(mask)))
             near=pointer_ok and rx.value>=size[0]-width-43 and ry.value<=75 and rx.value<size[0] and ry.value>=0
+            # En reproducción no consultar clase, título y foco de Chrome en
+            # cada vuelta si no hay interacción con la barra ni el teclado.
+            active=browser_window() if (near or mapped or key_open or field_bounds or
+                not focus_events.empty() or x.XPending(d)) else last_window
             if active and near:
                 if hover_since is None:hover_since=time.monotonic()
                 if time.monotonic()-hover_since>=.17:
@@ -761,8 +777,14 @@ def mouse_overlay():
                             hide_keyboard();send_keys(pressed==1)
                     pressed=None
             x.XFlush(d)
-            time.sleep(.05 if mapped or near or key_open or field_bounds else .1)
+            ready,_,_=select.select(readers,[],[],.05 if mapped or near or key_open or field_bounds else .20)
+            if home_fd in ready:
+                os.read(home_fd,4096)
+                if browser_window(include_menu=True):
+                    hide_keyboard()
+                    chord(b"Shift_L",b"F4")
     finally:
+        if home_fd is not None:os.close(home_fd)
         if panel and panel.poll() is None:panel.terminate()
         if extension_panel and extension_panel.poll() is None:extension_panel.terminate()
         if font:x.XUnloadFont(d,font)

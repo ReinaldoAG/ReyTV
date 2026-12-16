@@ -1,6 +1,13 @@
 // ReyTV Experience: navegación espacial local de catálogos, sin cookies ni APIs de cuentas.
 // No manipula el reproductor, la autenticación, el DRM ni el contenido de los formularios.
 (() => {
+  // Señal fija del lanzador X11. Ignorar eventos sintéticos de la web.
+  addEventListener('keydown',e=>{
+    if (!e.isTrusted || e.key!=='F4' || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat) location.replace('http://127.0.0.1:18763/index.html?tv=1&home=1');
+  },true);
   let current=null, selectedUrl="", badge=null, badgeTimer=null, temporaryTab=null;
   let stats={};
   const outline=document.createElement('style');

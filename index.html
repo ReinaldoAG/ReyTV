@@ -6,6 +6,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#090b13" />
   <title>ReyTV — Tu pantalla, tus reglas</title>
+  <script type="text/javascript">
+    // El identificador de arranque queda restringido al origen local de esta
+    // pestaña. Restaurarlo antes de que channels.js verifique el menú.
+    (() => {
+      const q=new URLSearchParams(location.search);
+      if(location.origin!=='http://127.0.0.1:18763'||q.get('tv')!=='1')return;
+      try {
+        if(q.has('boot'))sessionStorage.setItem('reytv.boot',q.get('boot'));
+        else if(q.has('home')){
+          const boot=sessionStorage.getItem('reytv.boot');
+          if(boot){
+            q.set('boot',boot);
+            history.replaceState(null,'','/index.html?'+q);
+          }
+        }
+      } catch {}
+      addEventListener('keydown',e=>{
+        if(e.isTrusted && e.key==='F4' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey){
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if(!e.repeat)location.replace('/index.html?tv=1&home=1');
+        }
+      },true);
+    })();
+  </script>
   <style>
     :root {
       color-scheme: dark;
@@ -1058,7 +1083,7 @@
     if(TV_MODE&&location.hash==='#control')page='ajustes';
     render();
     if(TV_MODE&&page==='inicio')focusHome();
-    if(TV_MODE && new URLSearchParams(location.search).has('boot')){
+    if(TV_MODE && new URLSearchParams(location.search).has('boot') && !new URLSearchParams(location.search).has('home')){
       const html=document.documentElement;
       html.classList.add('reveal-home');
       setTimeout(()=>html.classList.remove('reveal-home'),350);

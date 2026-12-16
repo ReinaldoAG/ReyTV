@@ -60,10 +60,18 @@ const catalog = {
   // Aceptar tanto los resultados clásicos como las tarjetas modernas de Inicio.
   // Los datos salen del DOM de esta pestaña. Una miniatura y su título cuentan
   // como un solo destino, incluso en secciones repetidas o con carga diferida.
+  let cache = new WeakMap();
+  const candidates = CARD+',ytd-compact-video-renderer';
   function readCards(scope = document) {
     const items = new Map();
-    for (const card of scope.querySelectorAll(CARD + ',ytd-compact-video-renderer')) {
+    for (const card of scope.querySelectorAll(candidates)) {
       if (card.closest(OMIT) || !card.getClientRects().length) continue;
+      if (card.parentElement?.closest(candidates)) continue;
+      const hit = scope===document && cache.get(card);
+      if (hit && hit.link.isConnected) {
+        if (!items.has(hit.id)) items.set(hit.id,hit);
+        continue;
+      }
       const titleLink = card.querySelector('a#video-title,a#video-title-link,a.yt-lockup-metadata-view-model__title,a.ytLockupMetadataViewModelTitle,h3 a[href*="/watch?"]');
       const link = card.querySelector('a#thumbnail[href*="/watch?"],a.yt-lockup-view-model__content-image[href*="/watch?"],a.ytLockupViewModelContentImage[href*="/watch?"]') ||
         titleLink || card.querySelector('a[href*="/watch?"]');
@@ -86,6 +94,7 @@ const catalog = {
       const percent = progress?.style.width.endsWith('%') ? Math.min(100,parseFloat(progress.style.width)) : 0;
       items.set(id, {id,link,title,channel,info:[...new Set(info)].join(' · '),duration,percent,
         src:/^https:\/\/([^/]+\.)?(ytimg\.com|ggpht\.com)\//i.test(src) || /^data:image\/(png|jpeg|webp|svg\+xml)/i.test(src) ? src : ''});
+      if (scope===document) cache.set(card,items.get(id));
     }
     return [...items.values()];
   }
@@ -208,6 +217,7 @@ const catalog = {
     if (!ui) return;
     closePanel();
     remember();
+    ui.images?.disconnect();
     ui.host.remove();
     ui = null;
   }
@@ -253,8 +263,19 @@ const catalog = {
   }
   function goTo(href) {
     remember();
-    // Siempre destinos internos. YouTube se ocupa de la sesión y las secciones.
     curtain();
+    // Aprovechar el enrutador de YouTube si la guía del usuario ya está montada.
+    if (sections.some(([,url])=>url===href)) {
+      const a = document.querySelector('ytd-guide-entry-renderer a[href="'+href+'"],ytd-mini-guide-entry-renderer a[href="'+href+'"]');
+      if (a && a.origin===location.origin && (!a.target || a.target==='_self')) {
+        const start=location.href;
+        a.click();
+        setTimeout(()=>{
+          if (veil && !web && location.href===start) location.assign(href);
+        },800);
+        return;
+      }
+    }
     location.assign(href);
   }
   function openSection(index) {
@@ -290,10 +311,13 @@ const catalog = {
     img.decoding = 'async';
     const fallback = 'https://i.ytimg.com/vi/' + item.id + '/mqdefault.jpg';
     img.onerror = () => {
+      if (!img.hasAttribute('src')) return;
       if (img.src !== fallback) img.src = fallback;
       else img.hidden = true;
     };
-    img.src = item.src || fallback;
+    img.dataset.src = item.src || fallback;
+    if (ui.images) ui.images.observe(img);
+    else img.src=img.dataset.src;
     cover.append(img);
     if (item.resume) cover.append(node('span','resume','Continuar · '+clock(item.resume)));
     if (item.duration) cover.append(node('span',item.duration === 'EN VIVO' ? 'badge live' : 'badge',item.duration));
@@ -357,11 +381,23 @@ const catalog = {
       key,pending,route:location.pathname + location.search,items:[],area:'grid',index:0,column:0,
       menuIndex:active,loadingAt:-Infinity,sourceSize:-1,started:performance.now()};
     document.documentElement.append(host);
+    // Descargar y decodificar miniaturas solo a dos pantallas de distancia.
+    // Al alejarse liberar la imagen, sin perder geometría ni posición.
+    if (typeof IntersectionObserver==='function') {
+      ui.images = new IntersectionObserver(entries=>{
+        for (const {target,isIntersecting} of entries) {
+          if (!target.isConnected) continue;
+          if (isIntersecting) {
+            if (!target.hasAttribute('src')) target.src=target.dataset.src;
+          } else target.removeAttribute('src');
+        }
+      },{root:pane,rootMargin:'200% 0px'});
+    }
     pane.addEventListener('scroll',() => {
       if (ui?.host === host && !ui.keyboard && pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 90) loadMore();
     },{passive:true});
     setTimeout(() => {
-      if (ui?.host !== host) return;
+      if (ui?.host !== host || ui.items.length) return;
       message.textContent = active === 0 ? 'Busca un video para empezar' :
         guestSection ? 'Esta sección aún no tiene videos visibles' : 'No se encontraron videos';
       schedule();
@@ -397,11 +433,17 @@ const catalog = {
       const b = tile(item);
       b.dataset.index = i;
       const oldNode = ui.grid.children[i];
-      if (oldNode) oldNode.replaceWith(b);
+      if (oldNode) {
+        ui.images?.unobserve(oldNode.querySelector('img'));
+        oldNode.replaceWith(b);
+      }
       else ui.grid.append(b);
       changed = true;
     }
-    while (ui.grid.children.length > items.length) ui.grid.lastElementChild.remove();
+    while (ui.grid.children.length > items.length) {
+      ui.images?.unobserve(ui.grid.lastElementChild.querySelector('img'));
+      ui.grid.lastElementChild.remove();
+    }
     ui.items = items;
     ui.empty.hidden = !!items.length;
     ui.grid.hidden = !items.length;
@@ -552,7 +594,8 @@ const catalog = {
   // Cubrir la pestaña del kiosco sin sustituir el reproductor ni invocar la
   // API de pantalla completa fuera de un gesto del usuario.
   const watchCSS = `
-    html[data-reytv-watch]{overflow:hidden!important}
+    html[data-reytv-watch]{overflow:hidden!important;background:black!important}
+    html[data-reytv-watch] :is(#cinematics,#cinematics-container,yt-cinematic-container){display:none!important}
     html[data-reytv-watch] ytd-watch-flexy:not([hidden]) #player-container-outer,
     html[data-reytv-watch] #movie_player{
       position:fixed!important;inset:0!important;z-index:2050!important;
@@ -613,16 +656,19 @@ const catalog = {
   }
   let savedAt = -Infinity;
   function savePosition(force,media = focusedPlayer?.querySelector('video.html5-main-video')) {
-    if (!media || !launched || launched.id!==videoId() || !focusedPlayer?.contains(media) ||
+    if (!media || !launched || (!force && performance.now()-savedAt<8000) || launched.id!==videoId() || !focusedPlayer?.contains(media) ||
         focusedPlayer.matches('.ad-showing,.ad-interrupting') || !Number.isFinite(media.duration) ||
         media.duration<=0 || !Number.isFinite(media.currentTime)) return;
-    if (!force && performance.now()-savedAt < 4000) return;
     if (media.ended || media.currentTime>=media.duration-1) {
       if (lastVideo()?.id===launched.id) persist(videoKey,null);
       return;
     }
     const seconds = Math.floor(media.currentTime);
     if (seconds<1) return;
+    if (force) {
+      const old=lastVideo();
+      if (old?.id===launched.id && old.seconds===seconds) return;
+    }
     savedAt = performance.now();
     persist(videoKey,{id:launched.id,seconds,percent:100*seconds/media.duration,
       title:launched.title || text(document.querySelector('ytd-watch-metadata h1')) || 'Último video',
@@ -648,16 +694,21 @@ const catalog = {
   }
 
   // Solo se aprende un botón al elegir explícitamente una función.
-  const names = ['Continuar último video','Recomendados','Descripción','Comentarios'];
-  const defaults = ['0','1','2','3'];
+  const names = ['Continuar último video','Recomendados','Descripción','Comentarios','Abrir o cerrar panel'];
+  const defaults = ['0','1','2','3','4'];
   const custom = local(controlsKey);
-  const bindings = Array.isArray(custom) && custom.length===4 &&
+  const bindings = Array.isArray(custom) && [4,5].includes(custom.length) &&
     custom.every(k=>typeof k==='string' && k.length<50) ? custom : defaults.slice();
+  // Conservar los cuatro botones de la beta anterior, incluidos los personalizados.
+  if (bindings.length===4) bindings.push([...('4953210876')].find(k=>!bindings.includes(k)));
+  let lastPanel = 1;
   const keyName = e => e.key && e.key!=='Unidentified' ? e.key : e.code || '';
   let panel = null;
   function closePanel() {
     if (!panel) return;
-    clearInterval(panel.interval);
+    clearTimeout(panel.refresh);
+    clearTimeout(panel.empty);
+    panel.observer?.disconnect();
     panel.host.remove();
     panel = null;
     if (ui) selectArea(ui.area);
@@ -705,8 +756,21 @@ const catalog = {
     box.focus({preventScroll:true});
     if (!tab) { drawControls(); return; }
     hint.textContent = '← → Cambiar panel   ·   ↑ ↓ Explorar   ·   Atrás para cerrar';
+    lastPanel = tab;
+    const current = panel;
+    // Solo escuchar el fragmento que se está leyendo. Si aún no existe, la
+    // observación amplia termina al encontrarlo o al cerrar el panel.
+    current.observer = new MutationObserver(()=>{
+      if (current.refresh || current!==panel) return;
+      current.refresh=setTimeout(()=>{
+        current.refresh=0;
+        if (current===panel) refreshPanel();
+      },230);
+    });
     refreshPanel();
-    panel.interval = setInterval(refreshPanel,900);
+    if (!list.querySelector('button,strong')) current.empty=setTimeout(()=>{
+      if (current===panel) refreshPanel();
+    },4600);
   }
   function cycle(dir) {
     showPanel(1+(panel.tab-1+dir+3)%3);
@@ -716,11 +780,11 @@ const catalog = {
     p.list.replaceChildren();
     [...names,'Restablecer botones'].forEach((name,i)=>{
       const b = button(p.index===i?'active':'',name,()=>{p.index=i;settingsKey({key:'Enter'});});
-      if (i<4) b.append(node('b','',p.learning && p.index===i ? '…' : bindings[i]));
+      if (i<names.length) b.append(node('b','',p.learning && p.index===i ? '…' : bindings[i]));
       p.list.append(b);
     });
     p.hint.textContent = msg || (p.learning ? 'Pulsa un botón del mando. Atrás cancela.' :
-      'Elige una acción y pulsa OK para asignar un botón. Durante el video, ↑ abre los paneles.');
+      'Elige una acción y pulsa OK para asignar un botón. Durante el video, ↑ y ↓ ajustan el volumen.');
   }
   function settingsKey(e) {
     const p=panel;
@@ -743,10 +807,10 @@ const catalog = {
       drawControls(persist(controlsKey,bindings) ? 'Asignado · '+key : 'Asignado solo para esta página');
       return;
     }
-    if (e.key==='ArrowDown') p.index=Math.min(4,p.index+1);
+    if (e.key==='ArrowDown') p.index=Math.min(names.length,p.index+1);
     if (e.key==='ArrowUp') p.index=Math.max(0,p.index-1);
     if (e.key==='Enter') {
-      if (p.index===4) { bindings.splice(0,4,...defaults); persist(controlsKey,null); }
+      if (p.index===names.length) { bindings.splice(0,names.length,...defaults); persist(controlsKey,null); }
       else p.learning=true;
     }
     drawControls();
@@ -755,6 +819,13 @@ const catalog = {
     const p=panel;
     if (!p?.tab) return;
     const scope=document.querySelector('ytd-watch-flexy:not([hidden])') || document;
+    const target=scope.querySelector(['','#related, ytd-watch-next-secondary-results-renderer, #secondary',
+      '#description, #description-inline-expander, ytd-watch-metadata','ytd-comments,#comments'][p.tab]) || scope;
+    if (target!==p.target) {
+      p.target=target;
+      p.observer.disconnect();
+      p.observer.observe(target,{childList:true,subtree:true,characterData:true});
+    }
     const entries=[];
     if (p.tab===1) {
       const related=scope.querySelector('#related, ytd-watch-next-secondary-results-renderer, #secondary');
@@ -833,7 +904,7 @@ const catalog = {
   function syncPlayer() {
     const player = document.querySelector('#movie_player');
     if (!player || !visible(player) || !launched || launched.id !== videoId() ||
-        document.fullscreenElement || blocked()) {
+        document.fullscreenElement) {
       leavePlayer();
       return;
     }
@@ -846,11 +917,12 @@ const catalog = {
     uncover();
     if (player !== focusedPlayer) {
       focusedPlayer = player;
+      savedAt = -Infinity;
       if (!document.activeElement?.closest(EDIT)) player.focus({preventScroll:true});
     }
   }
   function playerKey(key) {
-    if (!focusedPlayer || !focusedPlayer.isConnected || document.fullscreenElement || blocked()) return false;
+    if (!focusedPlayer || !focusedPlayer.isConnected || document.fullscreenElement) return false;
     if (BACK.includes(key)) {
       if (focusedPlayer.querySelector('.ytp-settings-menu:not([style*="display: none"])')?.getClientRects().length) return false;
       savePosition(true);
@@ -875,6 +947,10 @@ const catalog = {
     e.stopImmediatePropagation();
   }
   addEventListener('keydown',e => {
+    if (e.isTrusted && e.shiftKey && e.key==='F4') {
+      if (focusedPlayer) savePosition(true);
+      return;
+    }
     if (panel && e.altKey && e.key === 'ArrowLeft') { consume(e); closePanel(); return; }
     if (ui?.keyboard && e.altKey && e.key === 'ArrowLeft') {
       consume(e);
@@ -891,16 +967,20 @@ const catalog = {
       else sync();
       return;
     }
-    if (web || blocked()) return;
+    if (web) return;
+    // Con el panel cerrado, dejar el volumen y el avance en manos de YouTube.
+    if (focusedPlayer && !panel && ARROWS.includes(e.key)) return;
+    if (blocked()) return;
     if (panel && panel.tab === 0) { consume(e); if (!e.repeat) settingsKey(e); return; }
     if (!ui?.keyboard && (ui || focusedPlayer)) {
       const n = bindings.indexOf(keyName(e));
       if (n === 0 && ui && lastVideo()) { consume(e); if (!e.repeat) resumeLast(); return; }
-      if (focusedPlayer && (n > 0 || (!panel && e.key === 'ArrowUp' && !focusedPlayer.querySelector('.ytp-settings-menu:not([style*="display: none"]) [role=menuitem]:focus')))) {
+      if (focusedPlayer && n>0) {
         consume(e);
         if (!e.repeat) {
-          const tab = n > 0 ? n : 1;
-          if (panel?.tab === tab) closePanel(); else showPanel(tab);
+          if (n===4) { if (panel) closePanel(); else showPanel(lastPanel); }
+          else if (panel?.tab===n) closePanel();
+          else showPanel(n);
         }
         return;
       }
@@ -910,7 +990,7 @@ const catalog = {
       if (!e.repeat && playerKey(e.key)) consume(e);
       return;
     }
-    if (!ui || !isFeed() || blocked()) return;
+    if (!ui || !isFeed()) return;
     let key = e.key;
     if (key === 'Tab') key = e.shiftKey ? 'ArrowLeft' : 'ArrowRight';
     if (!ARROWS.includes(key) && !BACK.includes(key) && key !== 'Enter' && key !== '/' &&
@@ -923,15 +1003,38 @@ const catalog = {
 
   // La URL cambia sin recargar el documento. Escuchar tanto a YouTube como
   // al navegador, y agrupar los cambios de miniatura y filas en un solo pase.
-  let timer = 0, observed = false;
+  let timer=0, observed=false, retry=0;
+  const dialogSelector='dialog,[aria-modal=true],[role=dialog],ytd-consent-bump-v2-lightbox,input[type=password]';
+  const structural=candidates+',ytd-app,ytd-browse,ytd-search,'+dialogSelector;
   const observer = new MutationObserver(changes => {
-    if (changes.some(m => m.type === 'childList' || m.target.closest?.(CARD+',ytd-browse,ytd-search,[role=dialog]'))) schedule(160);
+    let dirty=false;
+    for (const m of changes) {
+      const el=m.target.nodeType===1 ? m.target : m.target.parentElement;
+      if (!el) continue;
+      const card=el.closest(candidates);
+      if (card) {
+        cache.delete(card.parentElement?.closest(candidates) || card);
+        dirty=true;
+      } else if (!dirty) {
+        if (el.matches(structural) || el.closest(dialogSelector)) dirty=true;
+        else if (m.type==='childList') {
+          dirty=[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1 &&
+            (n.matches(structural) || n.querySelector(structural)));
+        }
+      }
+    }
+    if (dirty) schedule(ui?.items.length ? 135 : 16);
   });
   function observe(on) {
-    if (on === observed) return;
-    observed = on;
-    if (on) observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','href','src','aria-modal']});
-    else observer.disconnect();
+    if (on===observed) return;
+    observed=on;
+    if (on) observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,
+      attributeFilter:['hidden','href','src','aria-modal','aria-hidden','open','title']});
+    else { observer.disconnect(); cache=new WeakMap(); }
+  }
+  function retrySync(delay) {
+    clearTimeout(retry);
+    retry=setTimeout(()=>schedule(),delay);
   }
   function schedule(delay = 0) {
     if (timer && delay) return;
@@ -942,22 +1045,27 @@ const catalog = {
     clearTimeout(timer);
     timer = 0;
     if (!document.body || !document.head) return;
-    const feed = isFeed();
-    if (web || blocked() || document.fullscreenElement || (!feed && !(path()==='/watch' && launched?.id===videoId()))) uncover();
+    clearTimeout(retry);
+    const feed = isFeed(), watch=path()==='/watch' && launched?.id===videoId();
+    const paused=web || document.fullscreenElement || (!feed && !watch) || blocked();
+    if (paused) uncover();
     observe(feed && !web);
-    if (ui && (web || !feed || ui.route !== location.pathname + location.search || blocked() || document.fullscreenElement)) unmount();
-    if (web) return;
-    if (path() === '/watch') {
+    if (ui && (paused || !feed || ui.route!==location.pathname+location.search)) unmount();
+    if (watch && !paused) {
       syncPlayer();
+      if (!focusedPlayer) retrySync(veil ? 90 : 1200);
       return;
     }
     leavePlayer();
-    if (!feed || document.fullscreenElement || blocked()) return;
+    if (!feed || paused) {
+      if (watch && !web && !document.fullscreenElement) retrySync(1000);
+      return;
+    }
     if (launched && (entryKey() === launched.from || Date.now()-launched.at > 15000)) {
       // No borrar la intención mientras el clic se está convirtiendo en navegación.
       if (Date.now()-launched.at > 1500) { launched = null; write(watchKey,null); }
     }
-    if (!ui && document.activeElement?.closest(EDIT)) return;
+    if (!ui && document.activeElement?.closest(EDIT)) { uncover(); retrySync(1000); return; }
     const items = readCards();
     const last = path() === '/' && lastVideo();
     if (last) {
@@ -972,10 +1080,11 @@ const catalog = {
       mount();
     }
     updateGrid(items);
+    if (ui.pending && performance.now()-ui.started<6500) retrySync(1000);
     uncover();
   }
   for (const name of ['yt-navigate-finish','yt-page-data-updated','popstate','pageshow','fullscreenchange']) {
-    addEventListener(name,() => schedule(),true);
+    addEventListener(name,() => schedule(name==='yt-page-data-updated' ? 75 : 0),true);
   }
   window.navigation?.addEventListener('currententrychange',() => {
     if (!web && (isFeed() || path()==='/watch' && launched?.id===videoId())) curtain();
@@ -993,11 +1102,15 @@ const catalog = {
     uncover();
     observe(false);
     clearTimeout(timer);
+    clearTimeout(retry);
     timer = 0;
   });
-  setInterval(() => {
-    if (!document.hidden && !web && (!ui || ui.pending || !isFeed() || ui.route !== location.pathname+location.search)) schedule();
-  },1000);
+  // Durante un video estable no hay ningún sondeo del documento.
+  // La navegación, los cambios del reproductor y el regreso del fondo despiertan la vista.
+  document.addEventListener('loadedmetadata',e=>{
+    if (e.target.matches?.('video.html5-main-video') && path()==='/watch') schedule();
+  },true);
+  document.addEventListener('visibilitychange',()=>{if (!document.hidden) schedule();});
   if (isFeed() || path()==='/watch' && launched?.id===videoId()) curtain();
   schedule();
 })();

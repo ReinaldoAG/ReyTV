@@ -111,5 +111,23 @@ check 2 ''
 confirm_menu "$REYTV_BOOT"
 wait_hidden
 check 2 ''
+directory=$(dirname "$(find "$temp/state/reytv" -name show -type p -print -quit)")
+mkfifo "$directory/home"
+(
+  read -r -N1 -t 4 request <>"$directory/home"
+  [[ "$request" == 1 ]] && confirm_menu "$REYTV_BOOT"
+) &
+reader=$!
+kill -USR1 "$pid"
+wait "$reader"
+wait_hidden
+sleep .2
+check 2 ''
+echo "Home con confirmación nueva sin reiniciar Chrome OK"
+kill -USR1 "$pid"
+check 3 ''
+confirm_menu "$REYTV_BOOT"
+wait_hidden
+echo "Recuperación de Home sin respuesta OK"
 echo 'Carga X11 reutilizada antes de TERM, tamaño completo, señal nueva y Home repetido OK'
 echo 'Sesión, F9 sin reinicio e Inicio verificados'

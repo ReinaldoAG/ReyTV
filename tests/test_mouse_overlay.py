@@ -115,7 +115,9 @@ def main():
             # misma sesión Chrome, nunca se abre una sesión de sistema separada.
             overlay.terminate()
             overlay.wait(timeout=5)
-            beta_env={**os.environ,"REYTV_CONTROL":"1","REYTV_TV_PID":str(os.getpid())}
+            pipe=Path(fixture.name)/"home"
+            beta_env={**os.environ,"REYTV_CONTROL":"1","REYTV_TV_PID":str(os.getpid()),
+                      "REYTV_FAST_HOME":str(pipe)}
             overlay=subprocess.Popen([sys.executable,str(ROOT/"linux/reytv-server.py"),
                                       "--mouse-overlay"],env=beta_env)
             page.goto("https://example.test/second")
@@ -130,6 +132,15 @@ def main():
             wait_until(page,lambda:not overlay_id("ReyTV extensions"))
             assert page.url.endswith("/second"),"Netflix debe seguir abierto"
             assert cmd("xdotool","getactivewindow")==original
+            page.add_script_tag(content='const catalog={route:/^$/};')
+            page.add_script_tag(path=str(ROOT/'experience/catalog.js'))
+            assert pipe.is_fifo()
+            started=time.monotonic()
+            with pipe.open('wb') as out:
+                out.write(b'1')
+            page.wait_for_url("http://127.0.0.1:18763/index.html?tv=1&home=1",timeout=4000)
+            assert cmd("xdotool","getactivewindow")==original and len(page.context.pages)==1
+            print("Home X11 en la misma ventana de Chromium (página de prueba, ms)",round(1000*(time.monotonic()-started)))
             browser.close()
         print("Superposición X11: panel nativo Extensiones y retorno a Netflix verificados.")
     finally:
