@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "ReyTV Experience",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "YouTube y Netflix para TV con mando. Prime Video con F6.",
   "content_scripts": [
     {
+      "run_at": "document_start",
       "matches": [
         "https://www.youtube.com/*"
       ],

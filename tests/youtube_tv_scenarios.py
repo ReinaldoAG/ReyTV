@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, urlsplit
 BASE = 'https://www.youtube.com'
 EXT = Path(__file__).resolve().parents[1] / "experience"
 HTML = """<!doctype html><html lang="es"><meta charset="utf-8">
+<script>window.coveredAtStart=!!document.getElementById('reytv-loading')</script>
 <style>
 body{margin:0}ytd-app,ytd-browse,ytd-video-renderer,ytd-rich-item-renderer,
 yt-lockup-view-model,ytd-continuation-item-renderer {display:block}
@@ -84,13 +85,18 @@ def check_youtube(context, installed):
             el=host.locator(f'.card[data-video="video{n}"][data-focus]')
             el.wait_for()
             rect=el.bounding_box()
-            assert rect['y']>50 and rect['y']+rect['height']<height
+            assert rect['y']>8 and rect['y']+rect['height']<height,rect
             return rect
         def action(name):
             host.locator(f'button[data-focus][data-key="{name}"]').wait_for()
 
         page.goto(BASE+'/')
         first=selected(0)
+        if installed:
+            assert page.evaluate('coveredAtStart')
+        assert not host.locator('header,.search,nav span,nav kbd').count()
+        assert host.locator('nav').bounding_box()['width']<width*.08
+        assert not page.locator('#reytv-loading').count()
         # La página clara y su barra fija nunca deben verse detrás del catálogo.
         surface=host.locator('.surface')
         assert surface.bounding_box()==dict(x=0,y=0,width=width,height=height)
@@ -128,6 +134,23 @@ def check_youtube(context, installed):
         player.wait_for()
         box=player.bounding_box()
         assert box==dict(x=0,y=0,width=width,height=height),box
+        panel=page.locator('#reytv-panel')
+        page.evaluate("""()=>{
+          const side=document.createElement('div');side.id='related';
+          side.innerHTML='<div id="description">Una aventura</div><ytd-comments><ytd-comment-thread-renderer><span id="author-text">Rei</span><span id="content-text">Gran video</span></ytd-comment-thread-renderer></ytd-comments>';
+          side.append(card(81),card(82));document.body.append(side)
+        }""")
+        press('ArrowUp')
+        assert 'Paisaje 81' in panel.locator('.active').inner_text()
+        press('ArrowDown')
+        assert 'Océano 82' in panel.locator('.active').inner_text()
+        press('ArrowRight')
+        assert 'Una aventura' in panel.locator('.list').inner_text()
+        press('3')
+        assert 'Gran video' in panel.locator('.list').inner_text()
+        press('Escape')
+        assert not panel.count() and player.is_visible()
+        page.evaluate('document.querySelector("#related").remove()')
         press('Enter')
         page.locator('[data-toggled]').wait_for()
         press('Escape')
@@ -176,8 +199,8 @@ def check_youtube(context, installed):
         press('ArrowUp')
         press('Enter')
         press('Escape')
-        host.locator('.search[data-focus]').wait_for()
-        press('ArrowDown')
+        host.locator('[data-nav="1"][data-focus]').wait_for()
+        press('ArrowRight')
         selected(0)
         press('ArrowDown')
         press('ArrowRight')
@@ -188,6 +211,11 @@ def check_youtube(context, installed):
         # El reproductor fijo ocupa la pantalla aunque el documento esté vacío.
         player.wait_for()
         assert player.bounding_box()==dict(x=0,y=0,width=width,height=height)
+        if installed:
+            assert page.evaluate('coveredAtStart')
+        page.evaluate("""()=>{const v=document.querySelector('video');
+           Object.defineProperties(v,{currentTime:{value:83},duration:{value:600}});
+           v.dispatchEvent(new Event('pause'))}""")
         press('Backspace')
         selected(5)
         press('Escape')
@@ -197,6 +225,9 @@ def check_youtube(context, installed):
             press('Enter')
             page.wait_for_url('**/feed/'+section)
             selected(0)
+            if installed:
+                assert page.evaluate('coveredAtStart')
+            assert not page.locator('#reytv-loading').count()
             press('ArrowLeft')
         press('ArrowUp')
         press('ArrowUp')
@@ -208,6 +239,24 @@ def check_youtube(context, installed):
         page.wait_for_url('**/results?*')
         assert parse_qs(urlsplit(page.url).query)['search_query']==['mar & sol']
         selected(0)
+        page.goto(BASE+'/')
+        selected(5)
+        assert '01:23' in host.locator('.card').first.locator('.resume').inner_text()
+        press('ArrowLeft')
+        for _ in range(5):
+            press('ArrowDown')
+        press('Enter')
+        panel.locator('h2').wait_for()
+        press('Enter')
+        press('r')
+        assert panel.locator('.active b').inner_text()=='r'
+        press('Escape')
+        page.reload()
+        host.locator('.resume').wait_for()
+        press('r')
+        page.wait_for_url('**/watch?v=video5&t=83s')
+        player.wait_for()
+        page.evaluate('localStorage.clear()')
         page.goto(BASE+'/watch?v=direct')
         page.locator('#movie_player').wait_for()
         assert not host.count() and not page.locator('[data-reytv-watch]').count()
