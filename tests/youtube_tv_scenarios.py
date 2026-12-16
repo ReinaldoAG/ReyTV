@@ -1,0 +1,201 @@
+"""Recorridos de ReyTV sobre un DOM local, sin solicitudes reales a YouTube."""
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+BASE = 'https://www.youtube.com'
+EXT = Path(__file__).resolve().parents[1] / "experience"
+HTML = """<!doctype html><html lang="es"><meta charset="utf-8">
+<style>
+body{margin:0}ytd-app,ytd-browse,ytd-video-renderer,ytd-rich-item-renderer,
+yt-lockup-view-model,ytd-continuation-item-renderer {display:block}
+ytd-video-renderer,ytd-rich-item-renderer{height:115px}
+[hidden]{display:none!important}
+#movie_player{width:500px;height:280px}
+</style><body>
+<ytd-app><ytd-browse id="feed"></ytd-browse></ytd-app>
+<script>
+const feed=document.getElementById('feed');
+const art='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%2290%22%3E%3Crect width=%22160%22 height=%2290%22 fill=%22%23557abb%22/%3E%3C/svg%3E';
+function card(n) {
+  const el=document.createElement(n%2?'ytd-video-renderer':'ytd-rich-item-renderer');
+  const url='/watch?v=video'+n;
+  el.innerHTML=n%2?
+    `<a id="thumbnail" href="${url}"><img src="${art}"><span id="time-status">1:23</span></a>
+    <a id="video-title" href="${url}">Paisaje ${n}</a>
+    <ytd-channel-name><a href="/@rey">Canal de viajes</a></ytd-channel-name>
+    <div id="metadata-line"><span>231 vistas</span><span>hace 1 día</span></div>`:
+    `<yt-lockup-view-model><a class="yt-lockup-view-model__content-image" href="${url}">
+    <img src="${art}"><span class="yt-badge-shape__text">42:41</span></a>
+    <h3><a class="yt-lockup-metadata-view-model__title" href="${url}">Océano ${n}</a></h3>
+    <a href="/@animal">Canal azul</a></yt-lockup-view-model>`;
+  return el;
+}
+function playback() {
+  feed.hidden=true;
+  const player=document.createElement('div');
+  player.id='movie_player';
+  player.tabIndex=0;
+  player.innerHTML='<div class="html5-video-container"><video class="html5-main-video"></video></div><button class="ytp-play-button" onclick="this.dataset.toggled=1">Pausa</button>';
+  document.body.append(player);
+}
+if(location.pathname==='/watch')playback();
+else if(!location.search.includes('empty')){
+  for(let i=0;i<14;i++)feed.append(card(i));
+  feed.append(card(2));
+  const hidden=card(99);hidden.hidden=true;feed.append(hidden);
+  const ad=card(90);ad.querySelectorAll('a').forEach(a=>a.href='https://example.org/watch?v=wrong');feed.append(ad);
+  const sentinel=document.createElement('ytd-continuation-item-renderer');
+  sentinel.textContent='Más videos';feed.append(sentinel);
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('a[href^="/watch"]');
+ if(!a || location.pathname==='/results')return;
+ e.preventDefault();history.pushState({},'',a.href);playback();
+ document.dispatchEvent(new Event('yt-navigate-finish'));
+});
+onpopstate=()=>{
+ if(location.pathname==='/watch')return;
+ document.querySelector('#movie_player')?.remove();
+ feed.hidden=false;
+ feed.prepend(card(30));
+ document.dispatchEvent(new Event('yt-navigate-finish'));
+};
+</script></body></html>"""
+
+
+def check_youtube(context, installed):
+    for width, height in [(1360,768), (1920,945)]:
+        errors = []
+        page = context.new_page()
+        page.on('pageerror',lambda e: errors.append(str(e)))
+        page.set_viewport_size(dict(width=width,height=height))
+        page.set_default_timeout(6500)
+        page.route('**/*',lambda r: r.fulfill(body=HTML,content_type="text/html")
+                   if r.request.resource_type=='document' else r.abort())
+        if not installed:
+            source = '\n'.join((EXT/s).read_text() for s in ('youtube.js','catalog.js'))
+            page.add_init_script('addEventListener("DOMContentLoaded",()=>{'+source+'\n})')
+        press = page.keyboard.press
+        host = page.locator('#reytv-youtube')
+        def selected(n):
+            el=host.locator(f'.card[data-video="video{n}"][data-focus]')
+            el.wait_for()
+            rect=el.bounding_box()
+            assert rect['y']>50 and rect['y']+rect['height']<height
+            return rect
+        def action(name):
+            host.locator(f'button[data-focus][data-key="{name}"]').wait_for()
+
+        page.goto(BASE+'/')
+        first=selected(0)
+        assert host.locator('.card').count()==14
+        assert host.locator('.card').first.locator('.badge').inner_text()=='42:41'
+        assert 'Canal de viajes' in host.locator('.card').nth(1).inner_text()
+        assert '231 vistas' in host.locator('.card').nth(1).inner_text()
+        assert host.locator('.card').nth(3).bounding_box()['y']==first['y']
+        assert host.locator('.card').nth(4).bounding_box()['x']==first['x']
+        for _ in range(3):
+            press('ArrowRight')
+        x=selected(3)['x']
+        press('ArrowDown')
+        assert selected(7)['x']==x
+        press('ArrowDown')
+        selected(11)
+        press('ArrowDown')
+        selected(13)
+        press('ArrowUp')
+        assert selected(11)['x']==x
+        page.evaluate("feed.append(card(14),card(15))")
+        host.locator('.card[data-video=video15]').wait_for()
+        selected(11)
+        press('Enter')
+        page.wait_for_url('**/watch?v=video11')
+        host.wait_for(state='detached')
+        player=page.locator('html[data-reytv-watch] #movie_player')
+        player.wait_for()
+        box=player.bounding_box()
+        assert box==dict(x=0,y=0,width=width,height=height),box
+        press('Enter')
+        page.locator('[data-toggled]').wait_for()
+        press('Escape')
+        selected(11)
+        assert host.locator('[data-focus]').get_attribute('data-index')=='12'
+        press('ArrowLeft')
+        host.locator('[data-nav="0"][data-focus]').wait_for()
+        press('ArrowRight')
+        selected(11)
+        press('F6')
+        host.wait_for(state='detached')
+        press('F6')
+        selected(11)
+        page.evaluate("""()=>{const d=document.createElement('div');d.setAttribute('role','dialog');
+            d.innerHTML='<input type=password>';document.body.append(d);d.firstChild.focus()}""")
+        host.wait_for(state='detached')
+        page.locator('input').fill('ab')
+        press('ArrowLeft')
+        assert page.locator('input').evaluate('e=>e.selectionStart')==1
+        page.evaluate("document.querySelector('[role=dialog]').remove()")
+        selected(11)
+        page.goto(BASE+'/?empty')
+        host.locator('.blank [data-focus]').wait_for()
+        press('Enter')
+        action('Q')
+        press('ArrowRight')
+        press('Enter')
+        press('ArrowUp')
+        press('Enter')
+        assert host.locator('output').inner_text()=='w2'
+        for _ in range(5):
+            press('ArrowDown')
+        action('Limpiar')
+        press('Enter')
+        assert not host.locator('output').inner_text()
+        press('ArrowUp')
+        press('Enter')
+        press('ArrowDown')
+        for _ in range(3):
+            press('ArrowRight')
+        action('Buscar')
+        press('Enter')
+        page.wait_for_url('**/results?*')
+        assert parse_qs(urlsplit(page.url).query)['search_query']==['é']
+        selected(0)
+        press('ArrowUp')
+        press('Enter')
+        press('Escape')
+        host.locator('.search[data-focus]').wait_for()
+        press('ArrowDown')
+        selected(0)
+        press('ArrowDown')
+        press('ArrowRight')
+        selected(5)
+        # Este enlace realiza una carga completa, no una navegación SPA.
+        press('Enter')
+        page.wait_for_url('**/watch?v=video5')
+        page.locator('html[data-reytv-watch]').wait_for()
+        press('Backspace')
+        selected(5)
+        press('Escape')
+        host.locator('[data-nav="1"][data-focus]').wait_for()
+        for section in ['subscriptions','history','you']:
+            press('ArrowDown')
+            press('Enter')
+            page.wait_for_url('**/feed/'+section)
+            selected(0)
+            press('ArrowLeft')
+        press('ArrowUp')
+        press('ArrowUp')
+        press('ArrowUp')
+        press('Enter')
+        action('Q')
+        page.keyboard.type('mar & sol')
+        press('Enter')
+        page.wait_for_url('**/results?*')
+        assert parse_qs(urlsplit(page.url).query)['search_query']==['mar & sol']
+        selected(0)
+        page.goto(BASE+'/watch?v=direct')
+        page.locator('#movie_player').wait_for()
+        assert not host.count() and not page.locator('[data-reytv-watch]').count()
+        assert not errors,errors
+        page.close()
+    print("YouTube TV: cuatro columnas, teclado, secciones, reproducción, regreso SPA y carga completa OK")

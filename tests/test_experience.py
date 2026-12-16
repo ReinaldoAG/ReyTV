@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 from playwright.sync_api import sync_playwright
+from youtube_tv_scenarios import check_youtube
 
 EXT = Path(__file__).resolve().parents[1]/"experience"
 manifest = json.loads((EXT/"manifest.json").read_text())
@@ -138,5 +139,6 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     assert "No se detectaron tarjetas" in empty.locator("body").inner_text()
     assert "DOM 0" in empty.locator("body").inner_text()
     empty.close()
+    check_youtube(context, installed)
     context.close()
 print("Catálogos y exclusión de credenciales OK", "MV3" if installed else "scripts")
