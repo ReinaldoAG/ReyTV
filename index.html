@@ -353,6 +353,12 @@
     }
     #power-actions{display:flex;gap:1vw;flex-wrap:wrap;margin-bottom:1em}
     #power-actions[hidden]{display:none}
+    /* El fondo coincide con la última imagen de la ventana X11. */
+    @media(prefers-reduced-motion:no-preference){
+      html.reveal-home::after{content:"";position:fixed;inset:0;z-index:2147483647;
+        background:#091620;pointer-events:none;animation:reveal-home .22s .18s ease-out both}
+      @keyframes reveal-home{from{opacity:1}to{opacity:0}}
+    }
   </style>
 </head>
 <body>
@@ -1052,6 +1058,11 @@
     if(TV_MODE&&location.hash==='#control')page='ajustes';
     render();
     if(TV_MODE&&page==='inicio')focusHome();
+    if(TV_MODE && new URLSearchParams(location.search).has('boot')){
+      const html=document.documentElement;
+      html.classList.add('reveal-home');
+      setTimeout(()=>html.classList.remove('reveal-home'),550);
+    }
     window.dispatchEvent(new Event('reytv-rendered'));
   })();
   </script>

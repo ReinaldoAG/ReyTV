@@ -84,36 +84,156 @@ export XDG_SESSION_DESKTOP=reytv-tv
 # Exponer el DISPLAY a los servicios de usuario, sin iniciar LXQt.
 dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP 2>/dev/null || true
 xsetroot -solid '#091620' || true
-# Ventana sin foco detrás de Chrome. Tk es opcional y nunca bloquea el inicio.
+# La corona se pinta fuera del grupo de Chrome. El supervisor de canales
+# reemplaza heartbeat atómicamente tras comprobar el menú y dos fotogramas.
+splash_pid=''
+splash_dir=$(mktemp -d "$STATE/splash.XXXXXXXX" 2>/dev/null || true)
+heartbeat="$STATE/../../heartbeat"
+splash_visible() {
+  [[ -n "$splash_pid" && -f "$splash_dir/visible" ]] && kill -0 "$splash_pid" 2>/dev/null
+}
+stop_splash() {
+  if [[ -n "$splash_pid" ]]; then
+    if jobs -pr | grep -qx "$splash_pid"; then
+      kill "$splash_pid" 2>/dev/null || true
+    fi
+    wait "$splash_pid" 2>/dev/null || true
+    splash_pid=''
+  fi
+  if [[ -n "$splash_dir" ]]; then rm -f -- "$splash_dir"/{visible,armed}; fi
+}
 splash() {
-  python3 - "$1" <<'PYTHON' &
+  [[ -n "$splash_dir" ]] || return 0
+  stop_splash
+  python3 - "$splash_dir" "$heartbeat" <<'PYTHON' &
+import json
+import math
+import os
+from pathlib import Path
 import sys
+import time
+
 try:
     import tkinter as tk
+    import tkinter.font as font
 except ImportError:
     sys.exit(0)
+
 try:
     root = tk.Tk()
-except (tk.TclError, RuntimeError):
+except (tk.TclError, RuntimeError, OSError) as exc:
+    print("ReyTV: pantalla de carga no disponible:", exc)
     sys.exit(0)
+
+folder, heartbeat = map(Path, sys.argv[1:])
+boot = os.environ.get("REYTV_BOOT")
+visible = folder / "visible"
+bg = "#091620"
+mint = "#76efda"
+root.withdraw()
+root.title("ReyTV Splash")
 root.overrideredirect(True)
-w,h = root.winfo_screenwidth(), root.winfo_screenheight()
+root.configure(background=bg, cursor="none", takefocus=False)
+root.attributes("-topmost", True)
+w, h = root.winfo_screenwidth(), root.winfo_screenheight()
 root.geometry(f"{w}x{h}+0+0")
-c = tk.Canvas(root, bg="#091620", highlightthickness=0)
-c.pack(fill="both", expand=True)
-def shape(points, color):
-    c.create_polygon([(w/2+(x-24)*h/230,h*.41+(y-20)*h/230) for x,y in points],fill=color)
-shape([(2,3),(15,13),(24,1),(33,13),(46,3),(40,35),(8,35)],"#76efda")
-shape([(19,15),(19,30),(32,22)],"#091620")
-c.create_text(w/2,h*.57,text="ReyTV",font=("Sans",-int(h*.075),"bold"),fill="white")
-c.create_text(w/2,h*.68,text=sys.argv[1],font=("Sans",-int(h*.026)),fill="#a6c6cf")
-root.after(40, root.lower)
-root.after(12000, root.destroy)
-root.mainloop()
+canvas = tk.Canvas(root, bg=bg, highlightthickness=0, bd=0)
+canvas.pack(fill="both", expand=True)
+unit = min(w/1360, h/768)
+cx, cy = w/2, h*.405
+
+# Mismo trazado que el SVG de la cabecera. Rey y TV comparten línea base.
+def polygon(coords, color):
+    points = [(cx+(x-24)*unit*3.1, cy+(y-18)*unit*3.1) for x,y in coords]
+    return canvas.create_polygon(points, fill=color)
+
+crown = polygon([(2,3),(15,13),(24,1),(33,13),(46,3),(40,35),(8,35)], bg)
+polygon([(19,15),(19,30),(32,22)], bg)
+face = font.Font(family="DejaVu Sans", size=-max(16, round(64*unit)), weight="bold")
+x = cx-(face.measure("Rey")+face.measure("TV"))/2
+def word(x, value):
+    return canvas.create_text(x, cy+102*unit, anchor="w", text=value, font=face, fill=bg)
+rey = word(x,"Rey")
+tv = word(x+face.measure("Rey"),"TV")
+dots = [canvas.create_oval(0,0,0,0,outline="") for _ in range(3)]
+
+def tint(hex_color, amount):
+    return "#" + "".join(f"{round(a+(b-a)*amount):02x}" for a,b in
+                         zip(bytes.fromhex(bg[1:]), bytes.fromhex(hex_color[1:])))
+
+started = time.monotonic()
+armed = ending = None
+marker = folder / "armed"
+
+def menu_ready():
+    if not boot:
+        return time.monotonic()-armed > .7
+    try:
+        # El nonce se conserva al volver a Inicio. Solo vale una confirmación
+        # posterior al cierre de Chrome, incluso si el sistema reutiliza el inodo.
+        with heartbeat.open() as f:
+            fresh = os.fstat(f.fileno()).st_mtime_ns > marker.stat().st_mtime_ns
+            return fresh and json.load(f) == boot
+    except (ValueError, OSError):
+        return False
+
+def tick():
+    global armed, ending
+    now = time.monotonic()
+    if armed is None and marker.exists():
+        armed = now
+    if ending is None and armed is not None and (menu_ready() or now-armed >= 10):
+        ending = now
+    if ending is not None and now-ending >= .125:
+        root.destroy()
+        return
+    opacity = min(1, .42+(now-started)*3.5) if ending is None else 1-(now-ending)/.125
+    for item, color in ((crown,mint),(rey,"#ffffff"),(tv,mint)):
+        canvas.itemconfigure(item,fill=tint(color,opacity))
+    for i, dot in enumerate(dots):
+        dx, dy = cx+(i-1)*21*unit, cy+190*unit
+        pulse = (.5+.5*math.cos((now-started)*5.6-i*1.25))**2
+        radius = unit*(3.7+1.2*pulse)
+        canvas.coords(dot,dx-radius,dy-radius,dx+radius,dy+radius)
+        canvas.itemconfigure(dot,fill=tint(mint,opacity*(.26+.74*pulse)))
+    root.after(32,tick)
+
+# No tomar el foco de Chrome ni depender de un compositor de Openbox.
+def keep_above(event):
+    # Reaccionar al mapeo de una ventana encima sin sondear el foco.
+    if event.widget == root and event.state != "VisibilityUnobscured":
+        root.lift()
+
+root.bind("<Visibility>",keep_above)
+tick()
+root.deiconify()
+root.lift()
+root.update()
+root.after(22000,root.destroy)
+try:
+    if root.winfo_viewable():
+        visible.touch()
+    root.mainloop()
+finally:
+    visible.unlink(missing_ok=True)
 PYTHON
   splash_pid=$!
+  # Espera acotada: si no hay Tk o DISPLAY, el mando sigue funcionando.
+  local i
+  for ((i=0; i<60; i++)); do
+    if splash_visible; then return 0; fi
+    if ! kill -0 "$splash_pid" 2>/dev/null; then break; fi
+    sleep .01
+  done
+  stop_splash
 }
-splash 'Iniciando…'
+arm_splash() {
+  if splash_visible; then
+    # Tomar la referencia DESPUÉS del cierre del navegador anterior.
+    touch "$splash_dir/armed" || stop_splash
+  fi
+}
+splash
 xset s off -dpms || true
 wm_config=/usr/local/share/reytv-tv/openbox.xml
 export REYTV_CONTROL=1
@@ -144,7 +264,8 @@ wait_child_shutdown() {
 }
 cleanup() {
   rm -f -- "$control_request"
-  kill "$splash_pid" 2>/dev/null || true
+  stop_splash
+  if [[ -n "$splash_dir" ]]; then rmdir -- "$splash_dir" 2>/dev/null || true; fi
   terminate_child
   wait_child_shutdown
   for pid in "$server" "$cursor" "$wm"; do
@@ -155,7 +276,7 @@ cleanup() {
   done
 }
 trap cleanup EXIT
-trap 'want_home=1; terminate_child' USR1
+trap 'want_home=1' USR1
 trap 'want_desktop=1; terminate_child' USR2
 trap 'exit 0' TERM INT HUP
 # Un único backend local; nunca exponerlo en la red.
@@ -187,6 +308,7 @@ while [ "$want_desktop" = 0 ] && kill -0 "$wm" 2>/dev/null; do
     done
     [ "$ready" = 1 ] || exit 1
   fi
+  arm_splash
   target=$URL
   if [[ -f "$control_request" ]]; then target="$URL#control"; rm -f -- "$control_request"; fi
   started=$(date +%s)
@@ -194,16 +316,29 @@ while [ "$want_desktop" = 0 ] && kill -0 "$wm" 2>/dev/null; do
   setsid "$browser" --user-data-dir="$PROFILE" --kiosk --no-first-run --no-default-browser-check --disable-session-crashed-bubble --hide-scrollbars --disable-notifications --disable-features=Translate --lang=es --ozone-platform=x11 "${browser_options[@]}" "$target" &
   child=$!
   if [[ -n "${REYTV_SLOT:-}" ]]; then printf '%s\n' "$child" > "$STATE/browser.pid"; fi
-  wait "$child" || true
-  # wait puede interrumpirse por USR1; dar tiempo a guardar cookies.
+  # USR1 interrumpe wait. No cerrar Chrome hasta tener la ventana pintada.
+  # El mando puede repetir Home durante el arranque del nuevo navegador.
+  while kill -0 "$child" 2>/dev/null; do
+    if [[ "$want_desktop" == 1 ]]; then break; fi
+    if [[ "$want_home" == 1 ]]; then
+      if splash_visible; then
+        want_home=0
+      else
+        splash
+        break
+      fi
+    fi
+    wait "$child" && break
+    if [[ "$want_home" == 0 ]]; then break; fi
+  done
+  # Dar tiempo a guardar cookies antes de volver a abrir el mismo perfil.
   terminate_child
   wait_child_shutdown
   if [ "$want_desktop" = 1 ]; then break; fi
   now=$(date +%s)
   if [ "$want_home" = 0 ] && [ "$((now-started))" -lt 4 ]; then
     failures=$((failures+1))
-    kill "$splash_pid" 2>/dev/null || true
-    splash 'Recuperando la sesión…'
+    splash
   else
     failures=0
   fi

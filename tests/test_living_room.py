@@ -28,7 +28,12 @@ with sync_playwright() as p:
         page.route("**/*",route)
         page.set_default_timeout(5000)
         url="http://127.0.0.1:18763/index.html?tv=1"
+        page.goto(url+"&boot=fixture")
+        assert page.locator(".app-card:focus").count() == 1
+        page.wait_for_function("!document.documentElement.classList.contains('reveal-home')")
+        assert page.evaluate("getComputedStyle(document.documentElement,'::after').content==='none'")
         page.goto(url)
+        assert page.locator("html.reveal-home").count() == 0
         assert page.locator(".app-card").count()==8
         assert page.evaluate("document.querySelectorAll('.app-card').length===8 && [...document.querySelectorAll('.app-card')].every(a=>a.getBoundingClientRect().bottom<innerHeight)")
         page.keyboard.press("ArrowRight")

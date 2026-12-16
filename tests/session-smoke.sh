@@ -4,6 +4,13 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 temp=$(mktemp -d)
 export HOME="$temp" XDG_DATA_HOME="$temp/data" XDG_STATE_HOME="$temp/state" XDG_CONFIG_HOME="$temp/config"
+# La confirmación se renueva por sustitución atómica como en channels/manager.py.
+export REYTV_BOOT=fixture-session
+confirm_menu(){
+  printf '"%s"\n' "$1" > "$temp/new"
+  mv -f "$temp/new" "$temp/heartbeat"
+}
+confirm_menu "$REYTV_BOOT"
 export PATH="$HOME/.local/bin:$PATH"
 mkdir -p "$HOME/.local/bin" "$XDG_DATA_HOME/reytv"
 cp "$root/index.html" "$XDG_DATA_HOME/reytv/"
@@ -13,7 +20,17 @@ sed -e "s|/usr/local/share/reytv-tv/openbox.xml|$root/linux/openbox-tv.xml|" \
 cat > "$HOME/.local/bin/google-chrome-stable" <<'BROWSER'
 #!/usr/bin/env bash
 echo "${!#}" >> "$HOME/launches"
-exec xmessage -center -timeout 60 -title "ReyTV fixture" "Chrome simulado"
+xmessage -center -timeout 60 -title "ReyTV fixture" "Chrome simulado" &
+app=$!
+on_term() {
+  if xdotool search --onlyvisible --name '^ReyTV Splash$' >/dev/null; then
+    echo covered >> "$HOME/shutdowns"
+  fi
+  wait "$app" || true
+  exit 0
+}
+trap on_term TERM
+wait "$app"
 BROWSER
 chmod +x "$temp/session" "$HOME/.local/bin/google-chrome-stable"
 "$temp/session" &
@@ -36,7 +53,25 @@ check(){
   done
   return 1
 }
+splash_id(){
+  xdotool search --onlyvisible --name '^ReyTV Splash$'
+}
+wait_hidden(){
+  for i in {1..60}; do
+    if ! splash_id >/dev/null; then return 0; fi
+    sleep .05
+  done
+  echo "No se retiró la pantalla de carga"
+  return 1
+}
 check 1 ''
+splash=$(splash_id)
+size=$(xdotool getdisplaygeometry)
+geometry=$(xdotool getwindowgeometry --shell "$splash")
+grep -qx "WIDTH=${size% *}" <<< "$geometry"
+grep -qx "HEIGHT=${size#* }" <<< "$geometry"
+confirm_menu "$REYTV_BOOT"
+wait_hidden
 for i in {1..50}; do
   if window=$(xdotool search --onlyvisible --name "^ReyTV fixture$"); then break; fi
   sleep .1
@@ -59,6 +94,20 @@ for i in {1..25}; do
 done
 if xdotool search --onlyvisible --name 'ReyTV .*Controles'; then exit 1; fi
 check 1 ''
-kill -USR1 "$pid"
+REYTV_TV_PID="$pid" "$temp/session" --home
 check 2 ''
+[[ $(cat "$HOME/shutdowns") == covered ]]
+# Simular repeticiones del mando y una confirmación ajena. Ni la anterior
+# ni la de otra sesión pueden retirar la cortina del segundo navegador.
+splash=$(splash_id)
+for i in 1 2 3; do kill -USR1 "$pid"; sleep .1; done
+[[ $(splash_id) == "$splash" ]]
+confirm_menu wrong
+sleep .25
+[[ $(splash_id) == "$splash" ]]
+check 2 ''
+confirm_menu "$REYTV_BOOT"
+wait_hidden
+check 2 ''
+echo 'Carga X11 antes de TERM, tamaño completo, señal nueva y Home repetido OK'
 echo 'Sesión, F9 sin reinicio e Inicio verificados'
