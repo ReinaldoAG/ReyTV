@@ -23,6 +23,7 @@ on:
       - 'linux/reytv-enable-updates.sh'
       - 'index.html'
       - 'tests/test_*.py'
+      - 'tests/youtube_tv_scenarios.py'
       - '.github/workflows/native-settings-tests.yml'
   workflow_dispatch:
 
