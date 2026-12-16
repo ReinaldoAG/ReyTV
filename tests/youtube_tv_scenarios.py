@@ -8,6 +8,9 @@ HTML = """<!doctype html><html lang="es"><meta charset="utf-8">
 <style>
 body{margin:0}ytd-app,ytd-browse,ytd-video-renderer,ytd-rich-item-renderer,
 yt-lockup-view-model,ytd-continuation-item-renderer {display:block}
+html,body,div{background:transparent;color:black;font-size:10px}
+body{background:white}
+ytd-app::before{content:"Buscar · Crear";position:fixed;inset:0;z-index:2020;background:inherit}
 ytd-video-renderer,ytd-rich-item-renderer{height:115px}
 [hidden]{display:none!important}
 #movie_player{width:500px;height:280px}
@@ -88,6 +91,16 @@ def check_youtube(context, installed):
 
         page.goto(BASE+'/')
         first=selected(0)
+        # La página clara y su barra fija nunca deben verse detrás del catálogo.
+        surface=host.locator('.surface')
+        assert surface.bounding_box()==dict(x=0,y=0,width=width,height=height)
+        assert surface.evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(14, 14, 17)'
+        def capture():
+            return page.screenshot(animations='disabled',clip=dict(x=0,y=0,width=width,height=height))
+        page.evaluate("Promise.all([...document.querySelector('#reytv-youtube').shadowRoot.querySelectorAll('img')].map(i=>{i.loading='eager';return i.decode()}))")
+        light=capture()
+        page.add_style_tag(content='body,ytd-app::before{background:#ff00ff!important}')
+        assert capture()==light, 'Se transparenta la página de YouTube'
         assert host.locator('.card').count()==14
         assert host.locator('.card').first.locator('.badge').inner_text()=='42:41'
         assert 'Canal de viajes' in host.locator('.card').nth(1).inner_text()

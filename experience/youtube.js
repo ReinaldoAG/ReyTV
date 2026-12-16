@@ -91,9 +91,14 @@ const catalog = {
   }
 
   const css = `
-    :host{all:initial;position:fixed;inset:0;z-index:2147483646;display:flex;
+    /* La página puede aplicar su reset al host. Pintar todo el catálogo
+       dentro del árbol aislado, con un color opaco incluso sin degradado. */
+    :host{all:initial!important;position:fixed!important;inset:0!important;z-index:2147483646!important;
+      display:block!important;isolation:isolate!important;background-color:#0e0e11!important}
+    .surface{position:absolute;inset:0;display:flex;overflow:hidden;
       --pad:clamp(26px,3.3vw,115px);--top:clamp(70px,12vh,190px);--gap:clamp(16px,1.42vw,56px);
-      color:#f8f8fa;background:radial-gradient(ellipse 60% 70% at 100% 0,#21141600,#0e0e11),#191416;
+      color:#f8f8fa;background-color:#0e0e11;
+      background-image:radial-gradient(ellipse 60% 70% at 100% 0,#191416,#0e0e11);
       font:500 clamp(15px,1.23vw,44px)/1.3 Arial,sans-serif;direction:ltr;color-scheme:dark}
     *{box-sizing:border-box} [hidden]{display:none!important}
     button{cursor:pointer;color:inherit;background:none;border:0;outline:none;text-align:left;padding:0;font:inherit}
@@ -342,7 +347,9 @@ const catalog = {
     dialog.setAttribute('role','dialog');
     dialog.setAttribute('aria-modal','true');
     dialog.setAttribute('aria-label','Buscar en YouTube');
-    root.append(node('style','',css),nav,main,dialog);
+    const surface = node('div','surface');
+    surface.append(nav,main,dialog);
+    root.append(node('style','',css),surface);
     const key = entryKey();
     const pending = key && positions.find(p => p?.key === key && typeof p.id === 'string' && Number.isInteger(p.index));
     ui = {host,root,main,nav,buttons,search,pane,grid,empty,emptyAction,dialog,
