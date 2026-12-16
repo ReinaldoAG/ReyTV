@@ -1,5 +1,8 @@
 """Recorridos de ReyTV sobre un DOM local, sin solicitudes reales a YouTube."""
 from pathlib import Path
+import base64
+import io
+import wave
 from urllib.parse import parse_qs, urlsplit
 
 BASE = 'https://www.youtube.com'
@@ -213,9 +216,20 @@ def check_youtube(context, installed):
         assert player.bounding_box()==dict(x=0,y=0,width=width,height=height)
         if installed:
             assert page.evaluate('coveredAtStart')
-        page.evaluate("""()=>{const v=document.querySelector('video');
-           Object.defineProperties(v,{currentTime:{value:83},duration:{value:600}});
-           v.dispatchEvent(new Event('pause'))}""")
+        # Usar una línea de tiempo nativa que sea compartida entre la página y MV3.
+        data=io.BytesIO()
+        with wave.open(data,'wb') as audio:
+            audio.setparams((1,1,8000,0,'NONE','NONE'))
+            audio.writeframes(bytes([128])*8000*100)
+        page.evaluate("""src=>new Promise((resolve,reject)=>{
+            const v=document.querySelector('video');
+            v.onerror=()=>reject(Error(v.error.message));
+            v.onloadedmetadata=()=>{v.currentTime=83};
+            v.onseeked=()=>resolve(v.currentTime);
+            v.src=src;
+        })""",'data:audio/wav;base64,'+base64.b64encode(data.getvalue()).decode())
+        saved=page.evaluate("JSON.parse(localStorage.getItem('reytv.youtube.last.v1'))")
+        assert saved and saved['seconds']==83 and saved['id']=='video5',saved
         press('Backspace')
         selected(5)
         press('Escape')
