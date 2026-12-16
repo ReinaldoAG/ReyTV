@@ -100,10 +100,20 @@ stop_splash() {
     wait "$splash_pid" 2>/dev/null || true
     splash_pid=''
   fi
-  if [[ -n "$splash_dir" ]]; then rm -f -- "$splash_dir"/{visible,armed}; fi
+  if [[ -n "$splash_dir" ]]; then rm -f -- "$splash_dir"/{visible,armed,show}; fi
 }
 splash() {
+  local i
   [[ -n "$splash_dir" ]] || return 0
+  if [[ -n "$splash_pid" && -p "$splash_dir/show" ]] && kill -0 "$splash_pid" 2>/dev/null; then
+    # Abrir en ambos sentidos evita bloquear la sesión si Tk acaba de salir.
+    rm -f -- "$splash_dir/armed"
+    printf '1' 1<>"$splash_dir/show"
+    for ((i=0; i<25; i++)); do
+      if splash_visible; then return 0; fi
+      sleep .005
+    done
+  fi
   stop_splash
   python3 - "$splash_dir" "$heartbeat" <<'PYTHON' &
 import json
@@ -184,10 +194,11 @@ def tick():
         armed = now
     if ending is None and armed is not None and (menu_ready() or now-armed >= 10):
         ending = now
-    if ending is not None and now-ending >= .125:
-        root.destroy()
+    if now-started >= 22 or (ending is not None and now-ending >= .075):
+        root.withdraw()
+        visible.unlink(missing_ok=True)
         return
-    opacity = min(1, .42+(now-started)*3.5) if ending is None else 1-(now-ending)/.125
+    opacity = min(1, .78+(now-started)*3.5) if ending is None else 1-(now-ending)/.075
     for item, color in ((crown,mint),(rey,"#ffffff"),(tv,mint)):
         canvas.itemconfigure(item,fill=tint(color,opacity))
     for i, dot in enumerate(dots):
@@ -196,7 +207,7 @@ def tick():
         radius = unit*(3.7+1.2*pulse)
         canvas.coords(dot,dx-radius,dy-radius,dx+radius,dy+radius)
         canvas.itemconfigure(dot,fill=tint(mint,opacity*(.26+.74*pulse)))
-    root.after(32,tick)
+    root.after(24,tick)
 
 # No tomar el foco de Chrome ni depender de un compositor de Openbox.
 def keep_above(event):
@@ -205,21 +216,36 @@ def keep_above(event):
         root.lift()
 
 root.bind("<Visibility>",keep_above)
-tick()
-root.deiconify()
-root.lift()
-root.update()
-root.after(22000,root.destroy)
-try:
+# Una sola ventana por sesión. Al ocultarla no quedan temporizadores de
+# animación activos. El bucle de X11 se despierta con un byte del lanzador.
+pipe = folder / "show"
+os.mkfifo(pipe, 0o600)
+fd = os.open(pipe, os.O_RDWR | os.O_NONBLOCK)
+def show(*event):
+    global started, armed, ending
+    if event:
+        os.read(fd, 4096)
+    if visible.exists():
+        return
+    started = time.monotonic()
+    armed = ending = None
+    tick()
+    root.deiconify()
+    root.lift()
+    root.update()
     if root.winfo_viewable():
         visible.touch()
+
+root.tk.createfilehandler(fd, tk.READABLE, show)
+try:
+    show()
     root.mainloop()
 finally:
+    os.close(fd)
     visible.unlink(missing_ok=True)
 PYTHON
   splash_pid=$!
   # Espera acotada: si no hay Tk o DISPLAY, el mando sigue funcionando.
-  local i
   for ((i=0; i<60; i++)); do
     if splash_visible; then return 0; fi
     if ! kill -0 "$splash_pid" 2>/dev/null; then break; fi
@@ -253,9 +279,9 @@ terminate_child() {
 wait_child_shutdown() {
   [ -n "$child" ] || return 0
   # Chrome puede necesitar unos segundos para persistir cookies y SQLite.
-  for i in $(seq 1 80); do
+  for i in $(seq 1 84); do
     if ! kill -0 -- "-$child" 2>/dev/null; then break; fi
-    sleep .1
+    if ((i<=5)); then sleep .02; else sleep .1; fi
   done
   # Solo matar a la fuerza si el grupo no ha terminado tras 8 segundos.
   if kill -0 -- "-$child" 2>/dev/null; then kill -KILL -- "-$child" 2>/dev/null || true; fi
@@ -343,7 +369,8 @@ while [ "$want_desktop" = 0 ] && kill -0 "$wm" 2>/dev/null; do
     failures=0
   fi
   if [ "$failures" -ge 3 ]; then echo 'Navegador no inicia; regresar a SDDM.'; exit 1; fi
-  sleep .3
+  # El perfil ya está cerrado. Reservar la pausa para fallos de Chrome.
+  if [[ "$want_home" == 0 ]]; then sleep .3; fi
 done
 
 # Cambiar a mantenimiento en la misma sesión X11, sin volver al greeter.

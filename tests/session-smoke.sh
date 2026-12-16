@@ -66,6 +66,7 @@ wait_hidden(){
 }
 check 1 ''
 splash=$(splash_id)
+startup_window=$splash
 size=$(xdotool getdisplaygeometry)
 geometry=$(xdotool getwindowgeometry --shell "$splash")
 grep -qx "WIDTH=${size% *}" <<< "$geometry"
@@ -100,6 +101,7 @@ check 2 ''
 # Simular repeticiones del mando y una confirmación ajena. Ni la anterior
 # ni la de otra sesión pueden retirar la cortina del segundo navegador.
 splash=$(splash_id)
+[[ "$splash" == "$startup_window" ]]
 for i in 1 2 3; do kill -USR1 "$pid"; sleep .1; done
 [[ $(splash_id) == "$splash" ]]
 confirm_menu wrong
@@ -109,5 +111,5 @@ check 2 ''
 confirm_menu "$REYTV_BOOT"
 wait_hidden
 check 2 ''
-echo 'Carga X11 antes de TERM, tamaño completo, señal nueva y Home repetido OK'
+echo 'Carga X11 reutilizada antes de TERM, tamaño completo, señal nueva y Home repetido OK'
 echo 'Sesión, F9 sin reinicio e Inicio verificados'
