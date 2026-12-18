@@ -115,7 +115,12 @@ directory=$(dirname "$(find "$temp/state/reytv" -name show -type p -print -quit)
 mkfifo "$directory/home"
 (
   read -r -N1 -t 4 request <>"$directory/home"
-  [[ "$request" == 1 ]] && confirm_menu "$REYTV_BOOT"
+  [[ "$request" == 1 ]] || exit 1
+  # El menú real confirma tras dos fotogramas. Una respuesta instantánea
+  # puede tener la misma marca de tiempo que la solicitud en Linux.
+  sleep .04
+  confirm_menu "$REYTV_BOOT"
+  [[ "$temp/heartbeat" -nt "$directory/armed" ]]
 ) &
 reader=$!
 kill -USR1 "$pid"
