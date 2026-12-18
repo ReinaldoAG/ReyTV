@@ -84,9 +84,13 @@ def sync_extension(tmp, revision, version):
     app = tmp / "beta" / revision
     shutil.copytree(EXT, app / "experience")
     path = app / "experience/manifest.json"
-    path.write_text(json.dumps(dict(json.loads(path.read_text()), version=version)))
+    manifest=dict(json.loads(path.read_text()), version=version)
     if version == "1.0.3":
+        # La versión anterior se inyectaba cuando ya existía el body.
+        for entry in manifest["content_scripts"]:
+            entry.pop("run_at",None)
         (app / "experience/catalog.js").write_text("document.body.dataset.old='yes';")
+    path.write_text(json.dumps(manifest))
     source = (ROOT / "linux/reytv-tv-session").read_text()
     block = source.split("# Copia física permanente:", 1)[1].split('[ -s "$APP/index.html" ]', 1)[0]
     subprocess.run(["bash", "-ec", block[block.index("if [["):]],

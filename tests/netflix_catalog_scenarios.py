@@ -214,7 +214,8 @@ def check_sidebar(context):
 
     for width,height in [(1360,768),(1920,945)]:
         errors=[]
-        page=context.new_page(viewport={'width':width,'height':height})
+        page=context.new_page()
+        page.set_viewport_size({'width':width,'height':height})
         page.on('pageerror',lambda e: errors.append(str(e)))
         page.set_default_timeout(5500)
         page.route('**/*',serve)
