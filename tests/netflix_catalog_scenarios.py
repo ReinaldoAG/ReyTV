@@ -187,3 +187,98 @@ def check_catalogue(context, installed):
         page.close()
     assert not errors, errors
     print("Catálogo TV, columnas visibles, ficha, episodios, regreso y PIN OK")
+
+
+def check_sidebar(context):
+    from urllib.parse import urlsplit,parse_qs
+    # Secciones con enlaces del encabezado real, resultados sin carruseles
+    # y navegación de documento completo. Sin cuenta ni peticiones externas.
+    links='<header><a href="/browse/genre/83?src=menu">Series</a><a href="/browse/my-list">Mi lista</a></header>'
+    grid=HTML[:HTML.index('[12,11,2,9,8,4]')]+"""
+    const results=document.createElement('main');
+    document.body.append(results);
+    for(let i=0;i<13;i++){
+      const a=document.createElement('a');
+      a.className='title-card';
+      a.href='/watch/'+(500+i);
+      a.innerHTML='<img alt="Resultado '+i+'" src="'+art+'">';
+      results.append(a);
+    }
+    </script></body></html>"""
+    def serve(route):
+        url=urlsplit(route.request.url)
+        html=HTML if url.path=='/browse' else grid
+        if url.query=='q=nada':
+            html='<html><body><main></main></body></html>'
+        route.fulfill(body=html.replace('<body>','<body>'+links),content_type='text/html; charset=utf-8')
+
+    for width,height in [(1360,768),(1920,945)]:
+        errors=[]
+        page=context.new_page(viewport={'width':width,'height':height})
+        page.on('pageerror',lambda e: errors.append(str(e)))
+        page.set_default_timeout(5500)
+        page.route('**/*',serve)
+        host=page.locator('#reytv-native-catalog')
+        def keys(*values):
+            for key in values:
+                page.keyboard.press(key)
+        def rail(i):
+            host.locator(f'.nav-item[data-nav="{i}"][data-selected] .tag').wait_for()
+        def card(i,j):
+            host.locator(f'.card[data-selected][data-r="{i}"][data-c="{j}"]').wait_for()
+        page.goto('https://www.netflix.com/browse')
+        card(0,0)
+        assert host.locator('nav').bounding_box()['width'] < width*.08
+        assert host.locator('nav .tag:visible').count()==0
+        keys('ArrowLeft')
+        rail(0)
+        keys('ArrowRight',*['ArrowRight']*7)
+        card(0,7)
+        keys('ArrowUp','ArrowDown')
+        rail(1)
+        keys('Enter')
+        host.locator('.pad [data-selected][data-key="Q"]').wait_for()
+        assert host.locator('[data-key="Ñ"]').is_visible()
+        keys('ArrowRight','Enter')
+        assert host.locator('output').inner_text()=='w'
+        keys('Escape','ArrowRight')
+        card(0,7)
+        keys('Escape',*['ArrowDown']*4,'Enter')
+        page.wait_for_url('**/browse/my-list')
+        card(0,0)
+        assert host.locator('header').inner_text()=='Mi lista'
+        assert host.locator('.card').count()==13
+        keys('ArrowRight','ArrowRight','ArrowDown','ArrowDown')
+        card(2,2)
+        keys('Enter')
+        host.locator('.sheet [data-selected][data-key=play]').wait_for()
+        keys('Escape')
+        card(2,2)
+        keys('Escape','ArrowUp','Enter')
+        page.wait_for_url('**/browse/genre/34399')
+        card(0,0)
+        keys('ArrowLeft','ArrowUp','Enter')
+        page.wait_for_url('**/browse/genre/83?src=menu')
+        card(0,0)
+        keys('ArrowLeft','ArrowUp','Enter')
+        host.locator('.pad').wait_for()
+        # Introducir una vocal acentuada exclusivamente con el mando.
+        keys('ArrowDown','ArrowDown','ArrowDown','Enter','ArrowDown','ArrowRight','ArrowRight','ArrowRight','Enter')
+        page.wait_for_url('**/search?q=*')
+        assert parse_qs(urlsplit(page.url).query)['q']==['á'],page.url
+        card(0,0)
+        keys('Escape','Escape')
+        page.wait_for_url('**/browse')
+        card(0,7)
+        keys('/')
+        host.locator('.pad').wait_for()
+        page.keyboard.type('nada')
+        keys('Enter')
+        page.wait_for_url('**/search?q=nada')
+        rail(1)
+        keys('ArrowUp','Enter')
+        page.wait_for_url('**/browse')
+        card(0,7)
+        assert not errors,errors
+        page.close()
+    print('Netflix lateral: teclado, búsqueda vacía, Mi lista, películas, series y posición recuperada OK')
